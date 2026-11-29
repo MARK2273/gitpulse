@@ -15,9 +15,10 @@ import {
 import { apiRequest } from '../api/client';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Activity, MonitoringStatus, Repository } from '../types';
-import { formatDateTime, formatRelativeTime } from '../utils/time';
+import { formatDateTime, formatRelativeTime, useTimeTick } from '../utils/time';
 
 export function DashboardPage() {
+  useTimeTick(15000);
   const queryClient = useQueryClient();
   const [activityType, setActivityType] = useState<'ALL' | 'COMMIT' | 'PR'>('ALL');
   const [repoFilter, setRepoFilter] = useState('');

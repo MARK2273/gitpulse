@@ -11,9 +11,10 @@ import {
 import { apiRequest } from '../api/client';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { GitHubProfile, GitHubRepoOption, Repository } from '../types';
-import { formatRelativeTime } from '../utils/time';
+import { formatRelativeTime, useTimeTick } from '../utils/time';
 
 export function RepositoriesPage() {
+  useTimeTick(15000);
   const queryClient = useQueryClient();
   const [manualRepo, setManualRepo] = useState('');
   const [error, setError] = useState<string | null>(null);

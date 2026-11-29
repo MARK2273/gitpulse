@@ -10,11 +10,12 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { NotificationItem } from '../types';
-import { formatRelativeTime } from '../utils/time';
+import { formatRelativeTime, useTimeTick } from '../utils/time';
 
 type NotifFilter = 'ALL' | 'UNREAD' | 'READ' | 'COMMIT' | 'PR';
 
 export function NotificationsPage() {
+  useTimeTick(15000);
   const [filter, setFilter] = useState<NotifFilter>('ALL');
   const queryClient = useQueryClient();
 

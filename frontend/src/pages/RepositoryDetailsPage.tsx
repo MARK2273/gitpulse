@@ -25,9 +25,10 @@ import {
   GitHubUserOption,
   Repository,
 } from '../types';
-import { formatDateTime, formatRelativeTime } from '../utils/time';
+import { formatDateTime, formatRelativeTime, useTimeTick } from '../utils/time';
 
 export function RepositoryDetailsPage() {
+  useTimeTick(15000);
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
 
