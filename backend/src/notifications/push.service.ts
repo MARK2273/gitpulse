@@ -47,6 +47,7 @@ export function removePushSubscription(userId: string, endpoint: string): void {
   store.data.pushSubscriptions = store.data.pushSubscriptions.filter(
     (s) => !(s.userId === userId && s.endpoint === endpoint),
   );
+  store.queueDeletion('push_subscriptions', 'endpoint', endpoint);
   store.save();
 }
 

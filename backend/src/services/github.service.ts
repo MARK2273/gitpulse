@@ -122,6 +122,7 @@ export function disconnectGitHubAccount(userId: string): void {
   const idx = store.data.githubIntegrations.findIndex((g) => g.userId === userId);
   if (idx !== -1) {
     store.data.githubIntegrations.splice(idx, 1);
+    store.queueDeletion('github_integrations', 'user_id', userId);
     store.save();
   }
 }

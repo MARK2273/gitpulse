@@ -58,9 +58,14 @@ class DataStore {
   private pendingRemoteSave: Promise<void> | null = null;
   private isTestMode = false;
   private isInitialized = false;
+  private pendingDeletions: Array<{ table: string; column: string; value: string }> = [];
 
   constructor() {
     this.loadLocal();
+  }
+
+  public queueDeletion(table: string, column: string, value: string): void {
+    this.pendingDeletions.push({ table, column, value });
   }
 
   private get useSupabase(): boolean {
@@ -343,9 +348,30 @@ class DataStore {
 
   private async persistToSupabase(): Promise<void> {
     if (!this.useSupabase) return;
+    if (!this.isInitialized) {
+      logger.warn('[SUPABASE FLUSH] Skipped persist because store is not yet initialized from database');
+      return;
+    }
     const start = Date.now();
     try {
       const supabase = getSupabase();
+
+      // Process any explicit pending deletions first
+      if (this.pendingDeletions.length > 0) {
+        const deletions = [...this.pendingDeletions];
+        this.pendingDeletions = [];
+        for (const del of deletions) {
+          try {
+            await supabase.from(del.table).delete().eq(del.column, del.value);
+          } catch (delErr) {
+            logger.error(`[SUPABASE FLUSH] Failed to delete from ${del.table}`, {
+              column: del.column,
+              value: del.value,
+              error: delErr instanceof Error ? delErr.message : 'Unknown error',
+            });
+          }
+        }
+      }
 
       // Upsert users
       if (this.state.users.length > 0) {
@@ -376,10 +402,8 @@ class DataStore {
         await supabase.from('user_settings').upsert(payload);
       }
 
-      // Sync GitHub integrations
-      const ghIds = this.state.githubIntegrations.map((g) => g.id);
-      if (ghIds.length > 0) {
-        await supabase.from('github_integrations').delete().not('id', 'in', `(${ghIds.join(',')})`);
+      // Upsert GitHub integrations
+      if (this.state.githubIntegrations.length > 0) {
         const payload = this.state.githubIntegrations.map((g) => ({
           id: g.id,
           user_id: g.userId,
@@ -392,14 +416,10 @@ class DataStore {
           updated_at: g.updatedAt,
         }));
         await supabase.from('github_integrations').upsert(payload);
-      } else {
-        await supabase.from('github_integrations').delete().neq('id', 'placeholder');
       }
 
-      // Sync Repositories
-      const repoIds = this.state.repositories.map((r) => r.id);
-      if (repoIds.length > 0) {
-        await supabase.from('repositories').delete().not('id', 'in', `(${repoIds.join(',')})`);
+      // Upsert Repositories
+      if (this.state.repositories.length > 0) {
         const payload = this.state.repositories.map((r) => ({
           id: r.id,
           user_id: r.userId,
@@ -422,14 +442,10 @@ class DataStore {
           updated_at: r.updatedAt,
         }));
         await supabase.from('repositories').upsert(payload);
-      } else {
-        await supabase.from('repositories').delete().neq('id', 'placeholder');
       }
 
-      // Sync Monitored Developers
-      const devIds = this.state.monitoredDevelopers.map((d) => d.id);
-      if (devIds.length > 0) {
-        await supabase.from('monitored_developers').delete().not('id', 'in', `(${devIds.join(',')})`);
+      // Upsert Monitored Developers
+      if (this.state.monitoredDevelopers.length > 0) {
         const payload = this.state.monitoredDevelopers.map((d) => ({
           id: d.id,
           repository_id: d.repositoryId,
@@ -440,14 +456,10 @@ class DataStore {
           created_at: d.createdAt,
         }));
         await supabase.from('monitored_developers').upsert(payload);
-      } else {
-        await supabase.from('monitored_developers').delete().neq('id', 'placeholder');
       }
 
-      // Sync Monitored Branches
-      const branchIds = this.state.monitoredBranches.map((b) => b.id);
-      if (branchIds.length > 0) {
-        await supabase.from('monitored_branches').delete().not('id', 'in', `(${branchIds.join(',')})`);
+      // Upsert Monitored Branches
+      if (this.state.monitoredBranches.length > 0) {
         const payload = this.state.monitoredBranches.map((b) => ({
           id: b.id,
           repository_id: b.repositoryId,
@@ -455,14 +467,10 @@ class DataStore {
           created_at: b.createdAt,
         }));
         await supabase.from('monitored_branches').upsert(payload);
-      } else {
-        await supabase.from('monitored_branches').delete().neq('id', 'placeholder');
       }
 
-      // Sync Checkpoints & Checkpoint Branches
-      const cpIds = this.state.checkpoints.map((c) => c.id);
-      if (cpIds.length > 0) {
-        await supabase.from('checkpoints').delete().not('id', 'in', `(${cpIds.join(',')})`);
+      // Upsert Checkpoints & Checkpoint Branches
+      if (this.state.checkpoints.length > 0) {
         const cpPayload = this.state.checkpoints.map((c) => ({
           id: c.id,
           repository_id: c.repositoryId,
@@ -483,8 +491,6 @@ class DataStore {
           }));
           await supabase.from('checkpoint_branches').upsert(bPayload);
         }
-      } else {
-        await supabase.from('checkpoints').delete().neq('id', 'placeholder');
       }
 
       // Upsert Activities
@@ -512,10 +518,8 @@ class DataStore {
         await supabase.from('activities').upsert(payload);
       }
 
-      // Sync Push Subscriptions
-      const subIds = this.state.pushSubscriptions.map((s) => s.id);
-      if (subIds.length > 0) {
-        await supabase.from('push_subscriptions').delete().not('id', 'in', `(${subIds.join(',')})`);
+      // Upsert Push Subscriptions
+      if (this.state.pushSubscriptions.length > 0) {
         const payload = this.state.pushSubscriptions.map((s) => ({
           id: s.id,
           user_id: s.userId,
@@ -525,11 +529,9 @@ class DataStore {
           created_at: s.createdAt,
         }));
         await supabase.from('push_subscriptions').upsert(payload);
-      } else {
-        await supabase.from('push_subscriptions').delete().neq('id', 'placeholder');
       }
 
-      // Sync Notifications
+      // Upsert Notifications
       if (this.state.notifications.length > 0) {
         const payload = this.state.notifications.map((n) => ({
           id: n.id,

@@ -155,6 +155,7 @@ export function deleteRepository(userId: string, repositoryId: string): void {
   store.data.notifications = store.data.notifications.filter(
     (n) => n.repositoryId !== repositoryId,
   );
+  store.queueDeletion('repositories', 'id', repositoryId);
   store.save();
 }
 
@@ -236,6 +237,7 @@ export function removeDeveloper(
     throw new AppError(404, 'Monitored developer not found');
   }
   store.data.monitoredDevelopers.splice(idx, 1);
+  store.queueDeletion('monitored_developers', 'id', developerId);
   store.save();
 }
 
