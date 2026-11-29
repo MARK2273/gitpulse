@@ -1,4 +1,4 @@
-import { PointerEvent, ReactNode, useEffect, useRef, useState } from 'react';
+import { PointerEvent, ReactNode, TouchEvent, useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -6,6 +6,7 @@ import {
   FolderGit2,
   LayoutDashboard,
   LogOut,
+  RefreshCw,
   Settings,
   WifiOff,
 } from 'lucide-react';
@@ -25,6 +26,9 @@ export function AppShell({ user, children }: AppShellProps) {
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [pullDistance, setPullDistance] = useState(0);
+  const touchStartYRef = useRef<number | null>(null);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -36,6 +40,79 @@ export function AppShell({ user, children }: AppShellProps) {
       window.removeEventListener('offline', onOffline);
     };
   }, []);
+
+  // Automatically check for new PWA deployments when app comes to foreground and reload on SW update
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+
+    let refreshing = false;
+    const onControllerChange = () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    };
+
+    const checkSwUpdate = () => {
+      navigator.serviceWorker.getRegistration().then((reg) => {
+        reg?.update().catch(() => undefined);
+      });
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkSwUpdate();
+      }
+    };
+
+    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', checkSwUpdate);
+    checkSwUpdate();
+
+    return () => {
+      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', checkSwUpdate);
+    };
+  }, []);
+
+  async function handleManualRefresh() {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        await reg?.update().catch(() => undefined);
+      }
+      await queryClient.invalidateQueries();
+    } finally {
+      setTimeout(() => setIsRefreshing(false), 400);
+    }
+  }
+
+  function handleTouchStart(e: TouchEvent<HTMLDivElement>) {
+    if (window.scrollY <= 0 && e.touches.length === 1) {
+      touchStartYRef.current = e.touches[0].clientY;
+    } else {
+      touchStartYRef.current = null;
+    }
+  }
+
+  function handleTouchMove(e: TouchEvent<HTMLDivElement>) {
+    if (touchStartYRef.current === null || window.scrollY > 0) return;
+    const delta = e.touches[0].clientY - touchStartYRef.current;
+    if (delta > 0) {
+      setPullDistance(Math.min(80, delta * 0.45));
+    }
+  }
+
+  function handleTouchEnd() {
+    if (pullDistance >= 52) {
+      handleManualRefresh();
+    }
+    touchStartYRef.current = null;
+    setPullDistance(0);
+  }
 
   const { data: notifData } = useQuery({
     queryKey: ['notifications', 'ALL'],
@@ -187,9 +264,14 @@ export function AppShell({ user, children }: AppShellProps) {
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 md:pl-60 flex flex-col min-h-screen">
+      <div
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        className="flex-1 md:pl-60 flex flex-col min-h-screen"
+      >
         {/* Mobile Top Bar */}
-        <header className="md:hidden sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 pt-safe">
+        <header className="md:hidden sticky top-0 z-30 bg-white/80 backdrop-blur-xl backdrop-saturate-150 border-b border-slate-200/70 pt-safe">
           <div className="h-14 px-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center">
@@ -199,16 +281,41 @@ export function AppShell({ user, children }: AppShellProps) {
                 GitPulse
               </span>
             </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"
-              aria-label="Sign out"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={handleManualRefresh}
+                className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"
+                aria-label="Refresh app"
+                title="Refresh data & check for updates"
+              >
+                <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"
+                aria-label="Sign out"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </header>
+
+        {pullDistance > 8 && (
+          <div
+            className="md:hidden flex items-center justify-center overflow-hidden text-xs text-slate-500 transition-all"
+            style={{ height: `${pullDistance}px` }}
+          >
+            <RefreshCw
+              className={`w-4 h-4 mr-1.5 ${
+                pullDistance >= 52 ? 'text-slate-900 animate-spin' : 'text-slate-400'
+              }`}
+            />
+            <span>{pullDistance >= 52 ? 'Release to refresh' : 'Pull to refresh'}</span>
+          </div>
+        )}
 
         {!isOnline && (
           <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-800 flex items-center justify-center gap-1.5">
