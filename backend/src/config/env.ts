@@ -13,7 +13,7 @@ const envSchema = z.object({
   ENCRYPTION_KEY: z
     .string()
     .regex(/^[0-9a-fA-F]{64}$/, 'ENCRYPTION_KEY must be a 64-char hex string (32 bytes)')
-    .default('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'),
+    .default('0a0d380ea6b4ba561897fb4d771354d51f0a164ee4c558de8bb94a8b9728a98e'),
   PERSIST_TO_FILE: z
     .string()
     .optional()
