@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { PointerEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -66,6 +66,68 @@ export function AppShell({ user, children }: AppShellProps) {
         : location.pathname.startsWith(item.to),
     ),
   );
+
+  const trackRef = useRef<HTMLDivElement>(null);
+  const dragStartXRef = useRef<number | null>(null);
+  const didDragRef = useRef(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragProgress, setDragProgress] = useState<number | null>(null);
+
+  function calcProgressFromClientX(clientX: number): number {
+    const el = trackRef.current;
+    if (!el) return activeIndex;
+    const rect = el.getBoundingClientRect();
+    const raw = ((clientX - rect.left) / rect.width) * navItems.length - 0.5;
+    return Math.max(0, Math.min(navItems.length - 1, raw));
+  }
+
+  function handlePointerDown(e: PointerEvent<HTMLDivElement>) {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    dragStartXRef.current = e.clientX;
+    didDragRef.current = false;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setIsDragging(true);
+    setDragProgress(activeIndex);
+  }
+
+  function handlePointerMove(e: PointerEvent<HTMLDivElement>) {
+    if (!isDragging || dragStartXRef.current === null) return;
+    if (Math.abs(e.clientX - dragStartXRef.current) > 6) {
+      didDragRef.current = true;
+    }
+    if (didDragRef.current) {
+      setDragProgress(calcProgressFromClientX(e.clientX));
+    }
+  }
+
+  function handlePointerEnd(e: PointerEvent<HTMLDivElement>) {
+    if (!isDragging) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    const finalIndex =
+      didDragRef.current && dragProgress !== null
+        ? Math.round(dragProgress)
+        : Math.round(calcProgressFromClientX(e.clientX));
+
+    setIsDragging(false);
+    setDragProgress(null);
+    dragStartXRef.current = null;
+
+    if (didDragRef.current) {
+      const target = navItems[finalIndex];
+      if (target && target.to !== location.pathname) {
+        navigate(target.to);
+      }
+      // Reset after click event phase
+      setTimeout(() => {
+        didDragRef.current = false;
+      }, 50);
+    }
+  }
+
+  const visualIndex = isDragging && dragProgress !== null ? dragProgress : activeIndex;
+  const highlightedIndex = Math.round(visualIndex);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col md:flex-row">
@@ -161,49 +223,67 @@ export function AppShell({ user, children }: AppShellProps) {
 
         {/* Mobile Floating Liquid Glass Navigation */}
         <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 pointer-events-none px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
-          <div className="pointer-events-auto relative mx-auto max-w-md rounded-[28px] p-1.5 liquid-glass">
-            <div className="relative grid grid-cols-4 h-14">
-              {/* Spring-animated active glass lens */}
+          <div className="pointer-events-auto relative mx-auto max-w-md rounded-[28px] p-1.5 liquid-glass touch-none select-none">
+            <div
+              ref={trackRef}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerEnd}
+              onPointerCancel={handlePointerEnd}
+              className="relative grid grid-cols-4 h-14 cursor-grab active:cursor-grabbing"
+            >
+              {/* Spring-animated active glass lens (follows finger during drag) */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-0 w-1/4 p-0.5 transition-transform duration-400 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
-                style={{ transform: `translateX(${activeIndex * 100}%)` }}
+                className={`pointer-events-none absolute inset-y-0 left-0 w-1/4 p-0.5 ${
+                  isDragging
+                    ? 'transition-none'
+                    : 'transition-transform duration-400 ease-[cubic-bezier(0.34,1.56,0.64,1)]'
+                }`}
+                style={{ transform: `translateX(${visualIndex * 100}%)` }}
               >
-                <div className="w-full h-full rounded-[22px] liquid-glass-pill" />
+                <div
+                  className={`w-full h-full rounded-[22px] liquid-glass-pill transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                    isDragging ? 'scale-108' : 'scale-100'
+                  }`}
+                />
               </div>
 
-              {navItems.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.to === '/'}
-                  className={({ isActive }) =>
-                    `relative z-10 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-90 select-none ${
-                      isActive
+              {navItems.map((item, idx) => {
+                const active = highlightedIndex === idx;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.to === '/'}
+                    onClick={(e) => {
+                      if (didDragRef.current) {
+                        e.preventDefault();
+                      }
+                    }}
+                    draggable={false}
+                    className={`relative z-10 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] select-none ${
+                      active
                         ? 'text-slate-900 scale-105'
                         : 'text-slate-500 hover:text-slate-700'
-                    }`
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      <div
-                        className={`relative transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                          isActive ? '-translate-y-0.5' : ''
-                        }`}
-                      >
-                        <item.icon className="w-5 h-5" strokeWidth={isActive ? 2.2 : 1.8} />
-                        {item.badge ? (
-                          <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 flex items-center justify-center text-[10px] font-semibold rounded-full bg-emerald-500 text-white shadow-xs">
-                            {item.badge > 99 ? '99+' : item.badge}
-                          </span>
-                        ) : null}
-                      </div>
-                      <span>{item.label}</span>
-                    </>
-                  )}
-                </NavLink>
-              ))}
+                    }`}
+                  >
+                    <div
+                      className={`relative transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                        active ? '-translate-y-0.5' : ''
+                      }`}
+                    >
+                      <item.icon className="w-5 h-5" strokeWidth={active ? 2.2 : 1.8} />
+                      {item.badge ? (
+                        <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 flex items-center justify-center text-[10px] font-semibold rounded-full bg-emerald-500 text-white shadow-xs">
+                          {item.badge > 99 ? '99+' : item.badge}
+                        </span>
+                      ) : null}
+                    </div>
+                    <span>{item.label}</span>
+                  </NavLink>
+                );
+              })}
             </div>
           </div>
         </nav>
