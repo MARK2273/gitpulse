@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { store } from './repositories/store.js';
 import { authRouter } from './routes/auth.routes.js';
 import { githubRouter } from './routes/github.routes.js';
 import { repositoryRouter } from './routes/repository.routes.js';
@@ -41,6 +42,28 @@ export function createApp() {
   );
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
+
+  // Sync shared state from Vercel Blob before handling requests, and flush writes before responding
+  app.use((req, res, next) => {
+    const origJson = res.json.bind(res);
+    res.json = ((body: unknown) => {
+      store
+        .flush()
+        .then(() => origJson(body))
+        .catch(() => origJson(body));
+      return res;
+    }) as typeof res.json;
+
+    if (req.path === '/api/health') {
+      next();
+      return;
+    }
+
+    store
+      .syncFromRemote()
+      .then(() => next())
+      .catch(next);
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', service: 'gitpulse-backend', timestamp: new Date().toISOString() });
