@@ -1,0 +1,54 @@
+import dotenv from 'dotenv';
+import { z } from 'zod';
+import webpush from 'web-push';
+
+dotenv.config({ path: '../.env' });
+dotenv.config();
+
+const envSchema = z.object({
+  PORT: z.coerce.number().default(4000),
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  FRONTEND_URL: z.string().default('http://localhost:5173'),
+  JWT_SECRET: z.string().min(16).default('gitpulse-dev-jwt-secret-change-in-prod-32chars'),
+  ENCRYPTION_KEY: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, 'ENCRYPTION_KEY must be a 64-char hex string (32 bytes)')
+    .default('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'),
+  PERSIST_TO_FILE: z
+    .string()
+    .optional()
+    .transform((v) => v !== 'false'),
+  DATA_FILE_PATH: z.string().default('./data/gitpulse-state.json'),
+  VAPID_PUBLIC_KEY: z.string().optional().default(''),
+  VAPID_PRIVATE_KEY: z.string().optional().default(''),
+  VAPID_SUBJECT: z.string().default('mailto:admin@gitpulse.local'),
+  POLLING_CRON: z.string().default('0 * * * *'),
+  AUTO_POLLING_ENABLED: z
+    .string()
+    .optional()
+    .transform((v) => v !== 'false'),
+});
+
+const parsed = envSchema.safeParse(process.env);
+if (!parsed.success) {
+  console.error('Invalid environment configuration:', parsed.error.flatten().fieldErrors);
+  process.exit(1);
+}
+
+export const env = parsed.data;
+
+// Auto-generate ephemeral VAPID keys in dev/test if not provided so Web Push endpoints still work cleanly
+let vapidPublicKey = env.VAPID_PUBLIC_KEY;
+let vapidPrivateKey = env.VAPID_PRIVATE_KEY;
+
+if (!vapidPublicKey || !vapidPrivateKey) {
+  const generated = webpush.generateVAPIDKeys();
+  vapidPublicKey = generated.publicKey;
+  vapidPrivateKey = generated.privateKey;
+}
+
+export const vapidConfig = {
+  publicKey: vapidPublicKey,
+  privateKey: vapidPrivateKey,
+  subject: env.VAPID_SUBJECT,
+};
