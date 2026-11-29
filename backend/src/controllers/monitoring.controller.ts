@@ -4,6 +4,7 @@ import { AuthRequest } from '../middleware/auth.js';
 import { store } from '../repositories/store.js';
 import { runScheduledPollingCycle, syncRepository } from '../services/polling.service.js';
 import { getOwnedRepository } from '../services/repository.service.js';
+import { logger } from '../utils/logger.js';
 import { getOrCreateSettings } from './settings.controller.js';
 
 export async function triggerCronPoll(req: Request, res: Response): Promise<void> {
@@ -11,15 +12,28 @@ export async function triggerCronPoll(req: Request, res: Response): Promise<void
   if (cronSecret) {
     const auth = req.headers.authorization;
     if (auth !== `Bearer ${cronSecret}`) {
+      logger.warn('[CRON] Unauthorized cron poll attempt', {
+        ip: req.ip || req.headers['x-forwarded-for'],
+      });
       res.status(401).json({ error: 'Unauthorized cron invocation' });
       return;
     }
   }
+
+  logger.info('[CRON] Hourly scheduled polling started');
   const results = await runScheduledPollingCycle();
+  const activitiesFound = results.reduce((sum, r) => sum + r.activitiesFound, 0);
+
+  logger.info('[CRON] Hourly scheduled polling finished', {
+    repositoriesProcessed: results.length,
+    activitiesFound,
+    summary: results.map((r) => `${r.repositoryFullName}:${r.status}(${r.activitiesFound})`),
+  });
+
   res.json({
     ok: true,
     repositoriesProcessed: results.length,
-    activitiesFound: results.reduce((sum, r) => sum + r.activitiesFound, 0),
+    activitiesFound,
     results,
   });
 }
@@ -31,7 +45,18 @@ export async function syncSingleRepository(
 ): Promise<void> {
   try {
     const repo = getOwnedRepository(req.userId!, String(req.params.id));
+    logger.info('[POLL] Manually initiated sync for repository', {
+      userId: req.userId,
+      repositoryId: repo.id,
+      fullName: repo.fullName,
+    });
     const result = await syncRepository(repo.id, 'MANUAL');
+    logger.info('[POLL] Manual sync completed for repository', {
+      userId: req.userId,
+      repositoryId: repo.id,
+      status: result.status,
+      activitiesFound: result.activitiesFound,
+    });
     res.json({ result });
   } catch (err) {
     next(err);
@@ -42,10 +67,20 @@ export async function syncAllRepositories(req: AuthRequest, res: Response): Prom
   const repos = store.data.repositories.filter(
     (r) => r.userId === req.userId! && r.isMonitoringEnabled,
   );
+  logger.info('[POLL] Manually initiated sync for all active repositories', {
+    userId: req.userId,
+    count: repos.length,
+  });
   const results = [];
   for (const repo of repos) {
     results.push(await syncRepository(repo.id, 'MANUAL'));
   }
+  const totalFound = results.reduce((sum, r) => sum + r.activitiesFound, 0);
+  logger.info('[POLL] Completed sync for all active repositories', {
+    userId: req.userId,
+    count: repos.length,
+    totalActivitiesFound: totalFound,
+  });
   res.json({ results });
 }
 

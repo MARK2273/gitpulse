@@ -122,6 +122,7 @@ class DataStore {
 
   public async syncFromRemote(): Promise<void> {
     if (!this.useSupabase) return;
+    const start = Date.now();
     try {
       const supabase = getSupabase();
 
@@ -322,6 +323,17 @@ class DataStore {
 
       this.clearStaleLocks();
       this.isInitialized = true;
+
+      const durationMs = Date.now() - start;
+      logger.info(`[SUPABASE SYNC] Loaded database state in ${durationMs}ms`, {
+        users: users.length,
+        repos: repositories.length,
+        devs: monitoredDevelopers.length,
+        checkpoints: checkpoints.length,
+        activities: activities.length,
+        notifications: notifications.length,
+        durationMs,
+      });
     } catch (err) {
       logger.error('Failed to sync state from Supabase', {
         message: err instanceof Error ? err.message : 'Unknown error',
@@ -331,6 +343,7 @@ class DataStore {
 
   private async persistToSupabase(): Promise<void> {
     if (!this.useSupabase) return;
+    const start = Date.now();
     try {
       const supabase = getSupabase();
 
@@ -551,6 +564,16 @@ class DataStore {
         }));
         await supabase.from('polling_logs').upsert(payload);
       }
+
+      const durationMs = Date.now() - start;
+      logger.info(`[SUPABASE FLUSH] Persisted state to Supabase in ${durationMs}ms`, {
+        users: this.state.users.length,
+        repos: this.state.repositories.length,
+        checkpoints: this.state.checkpoints.length,
+        activities: this.state.activities.length,
+        notifications: this.state.notifications.length,
+        durationMs,
+      });
     } catch (err) {
       logger.error('Failed to persist state to Supabase', {
         message: err instanceof Error ? err.message : 'Unknown error',

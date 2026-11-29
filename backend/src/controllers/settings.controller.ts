@@ -2,6 +2,7 @@ import { NextFunction, Response } from 'express';
 import { z } from 'zod';
 import { AuthRequest } from '../middleware/auth.js';
 import { store } from '../repositories/store.js';
+import { logger } from '../utils/logger.js';
 
 const updateSettingsSchema = z.object({
   pollingIntervalMinutes: z.number().int().min(5).max(1440).optional(),
@@ -28,6 +29,7 @@ export function getOrCreateSettings(userId: string) {
     };
     store.data.userSettings.push(settings);
     store.save();
+    logger.info('[SETTINGS] Initialized default user settings', { userId });
   }
   return settings;
 }
@@ -43,6 +45,10 @@ export function updateSettings(req: AuthRequest, res: Response, next: NextFuncti
     const settings = getOrCreateSettings(req.userId!);
     Object.assign(settings, patch, { updatedAt: new Date().toISOString() });
     store.save();
+    logger.info('[SETTINGS] Updated user settings', {
+      userId: req.userId,
+      patch,
+    });
     res.json({ settings });
   } catch (err) {
     next(err);

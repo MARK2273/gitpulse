@@ -115,6 +115,16 @@ export async function notifyForActivity(
   const subs = store.data.pushSubscriptions.filter((s) => s.userId === repo.userId);
   if (subs.length === 0) return;
 
+  logger.info(
+    `[PUSH] Dispatching Web Push notification for ${activity.type} to ${subs.length} device(s)`,
+    {
+      userId: repo.userId,
+      repository: repo.fullName,
+      title,
+      subscribersCount: subs.length,
+    },
+  );
+
   const payload = JSON.stringify({
     title,
     body,

@@ -22,6 +22,7 @@ import {
   updateRepoBranches,
   updateRepository,
 } from '../services/repository.service.js';
+import { logger } from '../utils/logger.js';
 
 const branchModeEnum = z.enum(['DEFAULT_ONLY', 'ALL_BRANCHES', 'SPECIFIC_BRANCHES']);
 
@@ -62,6 +63,12 @@ export async function createRepo(
   try {
     const body = createRepoSchema.parse(req.body);
     const repository = await addRepository(req.userId!, body);
+    logger.info('[REPO] Created repository for monitoring', {
+      userId: req.userId,
+      repositoryId: repository.id,
+      fullName: repository.fullName,
+      defaultBranch: repository.defaultBranch,
+    });
     res.status(201).json({ repository });
   } catch (err) {
     next(err);
@@ -81,6 +88,12 @@ export function patchRepo(req: AuthRequest, res: Response, next: NextFunction): 
   try {
     const patch = updateRepoSchema.parse(req.body);
     const repository = updateRepository(req.userId!, String(req.params.id), patch);
+    logger.info('[REPO] Updated repository settings', {
+      userId: req.userId,
+      repositoryId: req.params.id,
+      fullName: repository.fullName,
+      patch,
+    });
     res.json({ repository });
   } catch (err) {
     next(err);
@@ -90,6 +103,10 @@ export function patchRepo(req: AuthRequest, res: Response, next: NextFunction): 
 export function removeRepo(req: AuthRequest, res: Response, next: NextFunction): void {
   try {
     deleteRepository(req.userId!, String(req.params.id));
+    logger.info('[REPO] Deleted repository', {
+      userId: req.userId,
+      repositoryId: req.params.id,
+    });
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -113,6 +130,12 @@ export async function createDev(
   try {
     const body = addDeveloperSchema.parse(req.body);
     const developer = await addDeveloper(req.userId!, String(req.params.id), body);
+    logger.info('[DEV] Added monitored developer', {
+      userId: req.userId,
+      repositoryId: req.params.id,
+      developerId: developer.id,
+      githubUsername: developer.githubUsername,
+    });
     res.status(201).json({ developer });
   } catch (err) {
     next(err);
@@ -128,6 +151,13 @@ export function patchDev(req: AuthRequest, res: Response, next: NextFunction): v
       String(req.params.developerId),
       patch,
     );
+    logger.info('[DEV] Updated monitored developer', {
+      userId: req.userId,
+      repositoryId: req.params.id,
+      developerId: req.params.developerId,
+      username: developer.githubUsername,
+      patch,
+    });
     res.json({ developer });
   } catch (err) {
     next(err);
@@ -137,6 +167,11 @@ export function patchDev(req: AuthRequest, res: Response, next: NextFunction): v
 export function deleteDev(req: AuthRequest, res: Response, next: NextFunction): void {
   try {
     removeDeveloper(req.userId!, String(req.params.id), String(req.params.developerId));
+    logger.info('[DEV] Removed monitored developer', {
+      userId: req.userId,
+      repositoryId: req.params.id,
+      developerId: req.params.developerId,
+    });
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -160,6 +195,12 @@ export function putBranches(req: AuthRequest, res: Response, next: NextFunction)
   try {
     const body = updateBranchesSchema.parse(req.body);
     const repository = updateRepoBranches(req.userId!, String(req.params.id), body);
+    logger.info('[BRANCHES] Updated monitored branches', {
+      userId: req.userId,
+      repositoryId: req.params.id,
+      branchMode: body.branchMode,
+      branchNames: body.branchNames,
+    });
     res.json({ repository });
   } catch (err) {
     next(err);
@@ -173,6 +214,16 @@ export async function createCheckpoint(
 ): Promise<void> {
   try {
     const checkpoint = await setCheckpoint(req.userId!, String(req.params.id));
+    logger.info('[CHECKPOINT] Created active checkpoint', {
+      userId: req.userId,
+      repositoryId: req.params.id,
+      checkpointId: checkpoint.id,
+      branchMode: checkpoint.branchMode,
+      pinnedBranches: checkpoint.branches.map((b) => ({
+        branch: b.branchName,
+        sha: b.latestCommitSha.slice(0, 7),
+      })),
+    });
     res.status(201).json({ checkpoint });
   } catch (err) {
     next(err);
@@ -204,6 +255,11 @@ export function postRestoreCheckpoint(req: AuthRequest, res: Response, next: Nex
       String(req.params.id),
       String(req.params.checkpointId),
     );
+    logger.info('[CHECKPOINT] Restored previous checkpoint', {
+      userId: req.userId,
+      repositoryId: req.params.id,
+      checkpointId: req.params.checkpointId,
+    });
     res.json({ checkpoint });
   } catch (err) {
     next(err);
@@ -213,6 +269,10 @@ export function postRestoreCheckpoint(req: AuthRequest, res: Response, next: Nex
 export function deleteCheckpoint(req: AuthRequest, res: Response, next: NextFunction): void {
   try {
     clearCheckpoint(req.userId!, String(req.params.id));
+    logger.info('[CHECKPOINT] Cleared active checkpoint', {
+      userId: req.userId,
+      repositoryId: req.params.id,
+    });
     res.json({ success: true });
   } catch (err) {
     next(err);

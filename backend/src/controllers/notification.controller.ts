@@ -5,6 +5,7 @@ import { AuthRequest } from '../middleware/auth.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { removePushSubscription, savePushSubscription } from '../notifications/push.service.js';
 import { store } from '../repositories/store.js';
+import { logger } from '../utils/logger.js';
 
 const subscribeSchema = z.object({
   endpoint: z.string().url(),
@@ -58,6 +59,10 @@ export function markNotificationRead(
     }
     notification.isRead = true;
     store.save();
+    logger.info('[NOTIF] Marked notification as read', {
+      userId: req.userId,
+      notificationId: req.params.id,
+    });
     res.json({ notification });
   } catch (err) {
     next(err);
@@ -65,12 +70,18 @@ export function markNotificationRead(
 }
 
 export function markAllNotificationsRead(req: AuthRequest, res: Response): void {
+  let count = 0;
   for (const n of store.data.notifications) {
-    if (n.userId === req.userId!) {
+    if (n.userId === req.userId! && !n.isRead) {
       n.isRead = true;
+      count += 1;
     }
   }
   store.save();
+  logger.info('[NOTIF] Marked all notifications as read', {
+    userId: req.userId,
+    countUpdated: count,
+  });
   res.json({ success: true });
 }
 
@@ -78,6 +89,11 @@ export function subscribePush(req: AuthRequest, res: Response, next: NextFunctio
   try {
     const body = subscribeSchema.parse(req.body);
     savePushSubscription(req.userId!, body, req.headers['user-agent']);
+    logger.info('[PUSH] Saved Web Push subscription', {
+      userId: req.userId,
+      endpointHost: new URL(body.endpoint).hostname,
+      userAgent: req.headers['user-agent'],
+    });
     res.status(201).json({ success: true });
   } catch (err) {
     next(err);
@@ -88,6 +104,10 @@ export function unsubscribePush(req: AuthRequest, res: Response, next: NextFunct
   try {
     const body = unsubscribeSchema.parse(req.body);
     removePushSubscription(req.userId!, body.endpoint);
+    logger.info('[PUSH] Removed Web Push subscription', {
+      userId: req.userId,
+      endpointHost: new URL(body.endpoint).hostname,
+    });
     res.json({ success: true });
   } catch (err) {
     next(err);

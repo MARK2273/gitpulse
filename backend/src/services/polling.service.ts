@@ -96,6 +96,9 @@ export async function syncRepository(
       logEntry.status = 'SUCCESS';
       logEntry.completedAt = repo.lastSyncedAt;
       store.save();
+      logger.info(`[POLL] Repository '${repo.fullName}' has no enabled developers; skipped check`, {
+        repoId: repo.id,
+      });
       return {
         repositoryId: repo.id,
         repositoryFullName: repo.fullName,
@@ -174,6 +177,16 @@ export async function syncRepository(
 
           if (inserted) {
             activitiesFound += 1;
+            logger.info(
+              `[ACTIVITY] New commit by ${matchedDev.githubUsername} on ${branchName}: ${commit.sha.slice(0, 7)}`,
+              {
+                repo: repo.fullName,
+                developer: matchedDev.githubUsername,
+                branch: branchName,
+                sha: commit.sha,
+                title: commit.message.split('\n')[0],
+              },
+            );
             await notifyForActivity(repo, matchedDev, inserted);
           }
         }
@@ -229,6 +242,15 @@ export async function syncRepository(
 
               if (inserted) {
                 activitiesFound += 1;
+                logger.info(
+                  `[ACTIVITY] New PR #${pr.number} by ${matchedDev.githubUsername}: ${pr.title}`,
+                  {
+                    repo: repo.fullName,
+                    developer: matchedDev.githubUsername,
+                    prNumber: pr.number,
+                    title: pr.title,
+                  },
+                );
                 await notifyForActivity(repo, matchedDev, inserted);
               }
             }
@@ -331,6 +353,16 @@ export async function syncRepository(
     logEntry.completedAt = completedAt;
     logEntry.activitiesFound = activitiesFound;
     store.save();
+
+    logger.info(
+      `[POLL FINISHED] Polled '${repo.fullName}' successfully (${activitiesFound} activities found)`,
+      {
+        repositoryId: repo.id,
+        fullName: repo.fullName,
+        triggerType,
+        activitiesFound,
+      },
+    );
 
     return {
       repositoryId: repo.id,

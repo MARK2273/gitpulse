@@ -8,6 +8,7 @@ import {
   getGitHubProfile,
   searchGitHubUsersForUser,
 } from '../services/github.service.js';
+import { logger } from '../utils/logger.js';
 
 const connectSchema = z.object({
   personalAccessToken: z.string().min(10, 'Personal Access Token is required'),
@@ -22,6 +23,11 @@ export async function connect(req: AuthRequest, res: Response, next: NextFunctio
     const profile = await connectGitHubAccount(req.userId!, {
       ...body,
       email: body.email || undefined,
+    });
+    logger.info('[GITHUB] Connected GitHub account successfully', {
+      userId: req.userId,
+      githubUsername: profile.githubUsername,
+      displayName: profile.displayName,
     });
     res.json({ profile });
   } catch (err) {
@@ -41,6 +47,10 @@ export async function repositories(
 ): Promise<void> {
   try {
     const repos = await getAccessibleGitHubRepositories(req.userId!);
+    logger.info('[GITHUB] Fetched accessible repositories from GitHub API', {
+      userId: req.userId,
+      count: repos.length,
+    });
     res.json({ repositories: repos });
   } catch (err) {
     next(err);
@@ -63,5 +73,6 @@ export async function searchUsers(
 
 export function disconnect(req: AuthRequest, res: Response): void {
   disconnectGitHubAccount(req.userId!);
+  logger.info('[GITHUB] Disconnected GitHub account', { userId: req.userId });
   res.json({ success: true });
 }

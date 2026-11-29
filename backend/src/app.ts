@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { requestLogger } from './middleware/requestLogger.js';
 import { store } from './repositories/store.js';
 import { authRouter } from './routes/auth.routes.js';
 import { githubRouter } from './routes/github.routes.js';
@@ -42,6 +43,7 @@ export function createApp() {
   );
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
+  app.use(requestLogger);
 
   // Sync shared state from Supabase before handling requests, and flush writes before responding
   app.use((req, res, next) => {
