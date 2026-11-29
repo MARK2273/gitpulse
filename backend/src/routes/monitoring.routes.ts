@@ -11,9 +11,9 @@ import { requireAuth } from '../middleware/auth.js';
 export const monitoringRouter = Router();
 
 monitoringRouter.get('/cron/poll', triggerCronPoll);
+monitoringRouter.post('/cron/poll', triggerCronPoll);
 
-monitoringRouter.use(requireAuth);
-monitoringRouter.post('/repositories/:id/sync', syncSingleRepository);
-monitoringRouter.post('/monitoring/sync-all', syncAllRepositories);
-monitoringRouter.get('/monitoring/status', getMonitoringStatus);
-monitoringRouter.get('/monitoring/logs', getMonitoringLogs);
+monitoringRouter.post('/repositories/:id/sync', requireAuth, syncSingleRepository);
+monitoringRouter.post('/monitoring/sync-all', requireAuth, syncAllRepositories);
+monitoringRouter.get('/monitoring/status', requireAuth, getMonitoringStatus);
+monitoringRouter.get('/monitoring/logs', requireAuth, getMonitoringLogs);

@@ -10,8 +10,14 @@ import { getOrCreateSettings } from './settings.controller.js';
 export async function triggerCronPoll(req: Request, res: Response): Promise<void> {
   const cronSecret = process.env.CRON_SECRET;
   if (cronSecret) {
-    const auth = req.headers.authorization;
-    if (auth !== `Bearer ${cronSecret}`) {
+    const authHeader = req.headers.authorization;
+    const querySecret = (req.query.secret || req.query.key) as string | undefined;
+    const bearerToken =
+      authHeader && authHeader.startsWith('Bearer ')
+        ? authHeader.slice(7).trim()
+        : authHeader;
+
+    if (bearerToken !== cronSecret && querySecret !== cronSecret) {
       logger.warn('[CRON] Unauthorized cron poll attempt', {
         ip: req.ip || req.headers['x-forwarded-for'],
       });

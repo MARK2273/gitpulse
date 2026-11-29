@@ -4,6 +4,5 @@ import { requireAuth } from '../middleware/auth.js';
 
 export const activityRouter = Router();
 
-activityRouter.use(requireAuth);
-activityRouter.get('/activities', listActivities);
-activityRouter.get('/repositories/:id/activities', listRepositoryActivities);
+activityRouter.get('/activities', requireAuth, listActivities);
+activityRouter.get('/repositories/:id/activities', requireAuth, listRepositoryActivities);
