@@ -42,11 +42,13 @@ export function RepositoriesPage() {
         method: 'POST',
         body: JSON.stringify({ fullName }),
       }),
-    onSuccess: () => {
+    onSuccess: async () => {
       setManualRepo('');
       setError(null);
-      queryClient.invalidateQueries({ queryKey: ['repositories'] });
-      queryClient.invalidateQueries({ queryKey: ['monitoring', 'status'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
+        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
+      ]);
     },
     onError: (err) => {
       setError(err instanceof Error ? err.message : 'Failed to add repository');
@@ -59,27 +61,38 @@ export function RepositoriesPage() {
         method: 'PATCH',
         body: JSON.stringify({ isMonitoringEnabled }),
       }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['repositories'] });
-      queryClient.invalidateQueries({ queryKey: ['monitoring', 'status'] });
+    onSuccess: async (_data, vars) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
+        queryClient.invalidateQueries({ queryKey: ['repository', vars.id] }),
+        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
+      ]);
     },
   });
 
   const syncMutation = useMutation({
     mutationFn: (id: string) => apiRequest(`/repositories/${id}/sync`, { method: 'POST' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['repositories'] });
-      queryClient.invalidateQueries({ queryKey: ['activities'] });
-      queryClient.invalidateQueries({ queryKey: ['monitoring', 'status'] });
+    onSuccess: async (_data, id) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
+        queryClient.invalidateQueries({ queryKey: ['repository', id] }),
+        queryClient.invalidateQueries({ queryKey: ['activities'] }),
+        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
+      ]);
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiRequest(`/repositories/${id}`, { method: 'DELETE' }),
-    onSuccess: () => {
+    onSuccess: async () => {
       setDeleteTarget(null);
-      queryClient.invalidateQueries({ queryKey: ['repositories'] });
-      queryClient.invalidateQueries({ queryKey: ['monitoring', 'status'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
+        queryClient.invalidateQueries({ queryKey: ['activities'] }),
+        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
+      ]);
     },
   });
 

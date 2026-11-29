@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { get, put } from '@vercel/blob';
+import { del, get, list, put } from '@vercel/blob';
 import { env } from '../config/env.js';
 import {
   Activity,
@@ -18,7 +18,7 @@ import {
 } from '../types/models.js';
 import { logger } from '../utils/logger.js';
 
-const BLOB_KEY = 'gitpulse-state.json';
+const BLOB_PREFIX = 'gitpulse-state-';
 
 export interface StoreState {
   users: User[];
@@ -58,6 +58,8 @@ class DataStore {
     : path.resolve(process.cwd(), env.DATA_FILE_PATH);
   private pendingBlobSave: Promise<void> | null = null;
   private isTestMode = false;
+  private lastKnownBlobPathname: string | null = null;
+  private writeSeq = 0;
 
   constructor() {
     this.load();
@@ -108,12 +110,24 @@ class DataStore {
   public async syncFromRemote(): Promise<void> {
     if (!this.useVercelBlob) return;
     try {
-      const result = await get(BLOB_KEY, { access: 'private' });
+      const { blobs } = await list({ prefix: BLOB_PREFIX });
+      if (blobs.length === 0) return;
+
+      // Pick the newest versioned blob by pathname (timestamp + seq)
+      blobs.sort((a, b) => b.pathname.localeCompare(a.pathname));
+      const latest = blobs[0];
+
+      if (latest.pathname === this.lastKnownBlobPathname) {
+        return;
+      }
+
+      const result = await get(latest.pathname, { access: 'private' });
       if (!result || result.statusCode !== 200 || !result.stream) return;
       const raw = await new Response(result.stream).text();
       if (!raw) return;
       const parsed = JSON.parse(raw) as Partial<StoreState>;
       this.state = { ...createEmptyState(), ...parsed };
+      this.lastKnownBlobPathname = latest.pathname;
       this.clearStaleLocks();
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
@@ -126,12 +140,24 @@ class DataStore {
   private async persistToBlob(): Promise<void> {
     if (!this.useVercelBlob) return;
     try {
-      await put(BLOB_KEY, JSON.stringify(this.state), {
+      this.writeSeq += 1;
+      const ts = String(Date.now()).padStart(15, '0');
+      const seq = String(this.writeSeq).padStart(6, '0');
+      const newKey = `${BLOB_PREFIX}${ts}-${seq}.json`;
+
+      await put(newKey, JSON.stringify(this.state), {
         access: 'private',
         addRandomSuffix: false,
-        allowOverwrite: true,
         contentType: 'application/json',
       });
+      this.lastKnownBlobPathname = newKey;
+
+      // Clean up older state blobs
+      const { blobs } = await list({ prefix: BLOB_PREFIX });
+      const oldUrls = blobs.filter((b) => b.pathname !== newKey).map((b) => b.url);
+      if (oldUrls.length > 0) {
+        await del(oldUrls).catch(() => undefined);
+      }
     } catch (err) {
       logger.error('Failed to persist state to Vercel Blob', {
         message: err instanceof Error ? err.message : 'Unknown error',

@@ -45,6 +45,7 @@ export function createApp() {
 
   // Sync shared state from Vercel Blob before handling requests, and flush writes before responding
   app.use((req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const origJson = res.json.bind(res);
     res.json = ((body: unknown) => {
       store

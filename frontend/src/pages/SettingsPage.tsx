@@ -55,10 +55,14 @@ export function SettingsPage() {
           email: ghEmail || undefined,
         }),
       }),
-    onSuccess: () => {
+    onSuccess: async () => {
       setPat('');
       setGhError(null);
-      queryClient.invalidateQueries({ queryKey: ['github'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['github'] }),
+        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
+        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
+      ]);
     },
     onError: (err) => {
       setGhError(err instanceof Error ? err.message : 'Failed to validate GitHub token');
@@ -67,9 +71,13 @@ export function SettingsPage() {
 
   const disconnectMutation = useMutation({
     mutationFn: () => apiRequest('/github/disconnect', { method: 'DELETE' }),
-    onSuccess: () => {
+    onSuccess: async () => {
       setConfirmDisconnect(false);
-      queryClient.invalidateQueries({ queryKey: ['github'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['github'] }),
+        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
+        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
+      ]);
     },
   });
 
@@ -79,9 +87,11 @@ export function SettingsPage() {
         method: 'PATCH',
         body: JSON.stringify(patch),
       }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['settings'] });
-      queryClient.invalidateQueries({ queryKey: ['monitoring', 'status'] });
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['settings'] }),
+        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
+      ]);
     },
   });
 

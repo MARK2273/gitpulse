@@ -48,31 +48,41 @@ export function DashboardPage() {
 
   const syncAllMutation = useMutation({
     mutationFn: () => apiRequest('/monitoring/sync-all', { method: 'POST' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['monitoring', 'status'] });
-      queryClient.invalidateQueries({ queryKey: ['repositories'] });
-      queryClient.invalidateQueries({ queryKey: ['activities'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
+        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
+        queryClient.invalidateQueries({ queryKey: ['repository'] }),
+        queryClient.invalidateQueries({ queryKey: ['activities'] }),
+        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+      ]);
     },
   });
 
   const syncRepoMutation = useMutation({
     mutationFn: (repoId: string) => apiRequest(`/repositories/${repoId}/sync`, { method: 'POST' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['monitoring', 'status'] });
-      queryClient.invalidateQueries({ queryKey: ['repositories'] });
-      queryClient.invalidateQueries({ queryKey: ['activities'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    onSuccess: async (_data, repoId) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
+        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
+        queryClient.invalidateQueries({ queryKey: ['repository', repoId] }),
+        queryClient.invalidateQueries({ queryKey: ['activities'] }),
+        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+      ]);
     },
   });
 
   const checkpointMutation = useMutation({
     mutationFn: (repoId: string) =>
       apiRequest(`/repositories/${repoId}/checkpoint`, { method: 'POST' }),
-    onSuccess: () => {
+    onSuccess: async (_data, repoId) => {
       setCheckpointTarget(null);
-      queryClient.invalidateQueries({ queryKey: ['repositories'] });
-      queryClient.invalidateQueries({ queryKey: ['monitoring', 'status'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
+        queryClient.invalidateQueries({ queryKey: ['repository', repoId] }),
+        queryClient.invalidateQueries({ queryKey: ['activities'] }),
+        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
+      ]);
     },
   });
 

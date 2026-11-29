@@ -84,12 +84,17 @@ export function RepositoryDetailsPage() {
     }
   }, [branchesData]);
 
-  const invalidateAll = () => {
-    queryClient.invalidateQueries({ queryKey: ['repository', id] });
-    queryClient.invalidateQueries({ queryKey: ['repository', id, 'checkpoints'] });
-    queryClient.invalidateQueries({ queryKey: ['repository', id, 'activities'] });
-    queryClient.invalidateQueries({ queryKey: ['repositories'] });
-    queryClient.invalidateQueries({ queryKey: ['monitoring', 'status'] });
+  const invalidateAll = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['repository', id] }),
+      queryClient.invalidateQueries({ queryKey: ['repository', id, 'checkpoints'] }),
+      queryClient.invalidateQueries({ queryKey: ['repository', id, 'branches'] }),
+      queryClient.invalidateQueries({ queryKey: ['repository', id, 'activities'] }),
+      queryClient.invalidateQueries({ queryKey: ['repositories'] }),
+      queryClient.invalidateQueries({ queryKey: ['activities'] }),
+      queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+      queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
+    ]);
   };
 
   const setCheckpointMutation = useMutation({
