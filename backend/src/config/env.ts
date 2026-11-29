@@ -27,6 +27,12 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => v !== 'false'),
+  SUPABASE_URL: z.string().default('https://kjboqnpkezkvqokawjiu.supabase.co'),
+  SUPABASE_KEY: z
+    .string()
+    .default(
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtqYm9xbnBrZXprdnFva2F3aml1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzM4NDEsImV4cCI6MjExMTUwOTg0MX0.OaWw8vj6RGvU-2jWSA5WyXc8Ia2vE_2xkUplYNj87lk',
+    ),
 });
 
 const parsed = envSchema.safeParse(process.env);

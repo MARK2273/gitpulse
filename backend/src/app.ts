@@ -43,7 +43,7 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 
-  // Sync shared state from Vercel Blob before handling requests, and flush writes before responding
+  // Sync shared state from Supabase before handling requests, and flush writes before responding
   app.use((req, res, next) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const origJson = res.json.bind(res);
