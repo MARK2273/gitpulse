@@ -4,6 +4,7 @@ import {
   BellRing,
   CheckCircle2,
   Github,
+  Send,
   ShieldCheck,
   Sliders,
   Smartphone,
@@ -92,6 +93,23 @@ export function SettingsPage() {
         queryClient.invalidateQueries({ queryKey: ['settings'] }),
         queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
       ]);
+    },
+  });
+
+  const testNotificationMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<{
+        success: boolean;
+        message: string;
+        deliveredCount: number;
+        subscribersCount: number;
+      }>('/notifications/test', { method: 'POST' }),
+    onSuccess: (data) => {
+      setPushMessage(data.message);
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+    onError: (err) => {
+      setPushMessage(err instanceof Error ? err.message : 'Failed to send test notification');
     },
   });
 
@@ -255,6 +273,17 @@ export function SettingsPage() {
             className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium"
           >
             Disable Push
+          </button>
+          <button
+            type="button"
+            onClick={() => testNotificationMutation.mutate()}
+            disabled={testNotificationMutation.isPending}
+            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors shadow-2xs"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>
+              {testNotificationMutation.isPending ? 'Sending Test...' : 'Send Test Notification'}
+            </span>
           </button>
         </div>
 

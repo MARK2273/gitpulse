@@ -7,6 +7,7 @@ import {
   ExternalLink,
   GitCommitHorizontal,
   GitPullRequest,
+  Send,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { NotificationItem } from '../types';
@@ -42,6 +43,24 @@ export function NotificationsPage() {
     },
   });
 
+  const [testStatus, setTestStatus] = useState<string | null>(null);
+
+  const testPushMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<{ success: boolean; message: string }>('/notifications/test', {
+        method: 'POST',
+      }),
+    onSuccess: (res) => {
+      setTestStatus(res.message);
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      setTimeout(() => setTestStatus(null), 6000);
+    },
+    onError: (err) => {
+      setTestStatus(err instanceof Error ? err.message : 'Failed to send test push');
+      setTimeout(() => setTestStatus(null), 6000);
+    },
+  });
+
   const notifications = data?.notifications ?? [];
   const unreadCount = data?.unreadCount ?? 0;
 
@@ -54,18 +73,43 @@ export function NotificationsPage() {
             {unreadCount > 0 ? `${unreadCount} unread alert(s)` : 'All caught up'}
           </p>
         </div>
-        {unreadCount > 0 && (
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => markAllReadMutation.mutate()}
-            disabled={markAllReadMutation.isPending}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700"
+            onClick={() => testPushMutation.mutate()}
+            disabled={testPushMutation.isPending}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition-colors shadow-2xs disabled:opacity-50"
+            title="Send a test notification to your devices"
           >
-            <CheckCheck className="w-3.5 h-3.5" />
-            <span>Mark all read</span>
+            <Send className="w-3.5 h-3.5" />
+            <span>{testPushMutation.isPending ? 'Sending...' : 'Test Push'}</span>
           </button>
-        )}
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              onClick={() => markAllReadMutation.mutate()}
+              disabled={markAllReadMutation.isPending}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700"
+            >
+              <CheckCheck className="w-3.5 h-3.5" />
+              <span>Mark all read</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {testStatus && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-xs text-emerald-800 flex items-center justify-between gap-2 shadow-2xs">
+          <span>{testStatus}</span>
+          <button
+            type="button"
+            onClick={() => setTestStatus(null)}
+            className="text-emerald-700 hover:text-emerald-900 font-bold px-1"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Filters */}
       <div className="flex flex-wrap gap-1.5">

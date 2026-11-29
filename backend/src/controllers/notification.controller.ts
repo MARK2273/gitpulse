@@ -3,7 +3,11 @@ import { z } from 'zod';
 import { vapidConfig } from '../config/env.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { AppError } from '../middleware/errorHandler.js';
-import { removePushSubscription, savePushSubscription } from '../notifications/push.service.js';
+import {
+  removePushSubscription,
+  savePushSubscription,
+  sendTestPushNotification,
+} from '../notifications/push.service.js';
 import { store } from '../repositories/store.js';
 import { logger } from '../utils/logger.js';
 
@@ -109,6 +113,33 @@ export function unsubscribePush(req: AuthRequest, res: Response, next: NextFunct
       endpointHost: new URL(body.endpoint).hostname,
     });
     res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function sendTestNotification(
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const result = await sendTestPushNotification(req.userId!);
+    logger.info('[PUSH TEST] Completed test push notification', {
+      userId: req.userId,
+      deliveredCount: result.deliveredCount,
+      subscribersCount: result.subscribersCount,
+    });
+    res.json({
+      success: true,
+      deliveredCount: result.deliveredCount,
+      subscribersCount: result.subscribersCount,
+      message:
+        result.subscribersCount > 0
+          ? `Sent test notification to ${result.deliveredCount} of ${result.subscribersCount} device(s)!`
+          : 'Created in-app test notification. No devices are currently subscribed to push notifications on this account.',
+      notification: result.notification,
+    });
   } catch (err) {
     next(err);
   }

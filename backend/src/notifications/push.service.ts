@@ -1,7 +1,7 @@
 import webpush from 'web-push';
 import { vapidConfig } from '../config/env.js';
 import { store } from '../repositories/store.js';
-import { Activity, MonitoredDeveloper, Repository } from '../types/models.js';
+import { Activity, MonitoredDeveloper, NotificationRecord, Repository } from '../types/models.js';
 import { decryptSecret, encryptSecret } from '../utils/crypto.js';
 import { logger } from '../utils/logger.js';
 import { getOrCreateSettings } from '../controllers/settings.controller.js';
@@ -163,4 +163,90 @@ export async function notifyForActivity(
       }
     }
   }
+}
+
+export async function sendTestPushNotification(userId: string): Promise<{
+  deliveredCount: number;
+  subscribersCount: number;
+  notification: NotificationRecord;
+}> {
+  const title = 'GitPulse Test Notification';
+  const body = 'Push notifications are working properly on this device!';
+
+  const notification = store.insertNotificationIfUnique({
+    userId,
+    activityId: `test-${Date.now()}`,
+    repositoryId: 'test',
+    repositoryName: 'GitPulse',
+    developerUsername: 'system',
+    activityType: 'COMMIT',
+    githubUrl: 'https://github.com',
+    title,
+    body,
+  }) || {
+    id: store.generateId(),
+    userId,
+    activityId: `test-${Date.now()}`,
+    repositoryId: 'test',
+    repositoryName: 'GitPulse',
+    developerUsername: 'system',
+    activityType: 'COMMIT' as const,
+    githubUrl: 'https://github.com',
+    title,
+    body,
+    isRead: false,
+    sentAt: new Date().toISOString(),
+  };
+
+  const subs = store.data.pushSubscriptions.filter((s) => s.userId === userId);
+  let deliveredCount = 0;
+
+  if (subs.length > 0) {
+    logger.info(
+      `[PUSH TEST] Sending test notification to ${subs.length} device(s) for user ${userId}`,
+    );
+
+    const payload = JSON.stringify({
+      title,
+      body,
+      url: '/notifications',
+      githubUrl: 'https://github.com',
+      notificationId: notification.id,
+    });
+
+    for (const sub of subs) {
+      try {
+        const keys = JSON.parse(decryptSecret(sub.encryptedSubscriptionKeys)) as {
+          p256dh: string;
+          auth: string;
+        };
+        await webpush.sendNotification(
+          {
+            endpoint: sub.endpoint,
+            keys,
+          },
+          payload,
+        );
+        deliveredCount++;
+      } catch (err) {
+        const statusCode =
+          typeof err === 'object' && err !== null && 'statusCode' in err
+            ? Number((err as { statusCode: unknown }).statusCode)
+            : undefined;
+        if (statusCode === 404 || statusCode === 410) {
+          removePushSubscription(userId, sub.endpoint);
+        }
+        logger.warn('[PUSH TEST] Failed delivering to subscriber', {
+          statusCode,
+          message: err instanceof Error ? err.message : 'Unknown error',
+        });
+      }
+    }
+  }
+
+  return {
+    deliveredCount,
+    subscribersCount: subs.length,
+    notification,
+  };
 }
