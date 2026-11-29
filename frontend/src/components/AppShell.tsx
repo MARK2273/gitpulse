@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
   Bell,
@@ -20,6 +20,7 @@ interface AppShellProps {
 
 export function AppShell({ user, children }: AppShellProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true,
@@ -56,6 +57,15 @@ export function AppShell({ user, children }: AppShellProps) {
     { to: '/notifications', label: 'Alerts', icon: Bell, badge: unreadCount },
     { to: '/settings', label: 'Settings', icon: Settings },
   ];
+
+  const activeIndex = Math.max(
+    0,
+    navItems.findIndex((item) =>
+      item.to === '/'
+        ? location.pathname === '/'
+        : location.pathname.startsWith(item.to),
+    ),
+  );
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col md:flex-row">
@@ -145,35 +155,56 @@ export function AppShell({ user, children }: AppShellProps) {
           </div>
         )}
 
-        <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-5 pb-24 md:pb-8">
+        <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-5 pb-28 md:pb-8">
           {children}
         </main>
 
-        {/* Mobile Bottom Navigation */}
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/80 pb-safe">
-          <div className="grid grid-cols-4 h-16">
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                className={({ isActive }) =>
-                  `relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
-                    isActive ? 'text-slate-900' : 'text-slate-400'
-                  }`
-                }
+        {/* Mobile Floating Liquid Glass Navigation */}
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 pointer-events-none px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
+          <div className="pointer-events-auto relative mx-auto max-w-md rounded-[28px] p-1.5 liquid-glass">
+            <div className="relative grid grid-cols-4 h-14">
+              {/* Spring-animated active glass lens */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 w-1/4 p-0.5 transition-transform duration-400 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+                style={{ transform: `translateX(${activeIndex * 100}%)` }}
               >
-                <div className="relative">
-                  <item.icon className="w-5 h-5" />
-                  {item.badge ? (
-                    <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 flex items-center justify-center text-[10px] font-semibold rounded-full bg-emerald-500 text-white">
-                      {item.badge > 99 ? '99+' : item.badge}
-                    </span>
-                  ) : null}
-                </div>
-                <span>{item.label}</span>
-              </NavLink>
-            ))}
+                <div className="w-full h-full rounded-[22px] liquid-glass-pill" />
+              </div>
+
+              {navItems.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.to === '/'}
+                  className={({ isActive }) =>
+                    `relative z-10 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-90 select-none ${
+                      isActive
+                        ? 'text-slate-900 scale-105'
+                        : 'text-slate-500 hover:text-slate-700'
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <div
+                        className={`relative transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                          isActive ? '-translate-y-0.5' : ''
+                        }`}
+                      >
+                        <item.icon className="w-5 h-5" strokeWidth={isActive ? 2.2 : 1.8} />
+                        {item.badge ? (
+                          <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 flex items-center justify-center text-[10px] font-semibold rounded-full bg-emerald-500 text-white shadow-xs">
+                            {item.badge > 99 ? '99+' : item.badge}
+                          </span>
+                        ) : null}
+                      </div>
+                      <span>{item.label}</span>
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </div>
           </div>
         </nav>
       </div>
