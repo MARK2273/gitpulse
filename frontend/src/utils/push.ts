@@ -20,6 +20,18 @@ export function isPushSupported(): boolean {
   );
 }
 
+export async function getPushSubscriptionStatus(): Promise<boolean> {
+  if (!isPushSupported()) return false;
+  if (Notification.permission !== 'granted') return false;
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    return Boolean(subscription);
+  } catch {
+    return false;
+  }
+}
+
 export async function subscribeToPushNotifications(): Promise<{
   subscribed: boolean;
   reason?: string;

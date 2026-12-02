@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BellRing,
@@ -14,6 +14,7 @@ import { apiRequest } from '../api/client';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { GitHubProfile, PollingLog, UserSettings } from '../types';
 import {
+  getPushSubscriptionStatus,
   isPushSupported,
   subscribeToPushNotifications,
   unsubscribeFromPushNotifications,
@@ -28,7 +29,13 @@ export function SettingsPage() {
   const [ghEmail, setGhEmail] = useState('');
   const [ghError, setGhError] = useState<string | null>(null);
   const [pushMessage, setPushMessage] = useState<string | null>(null);
+  const [devicePushEnabled, setDevicePushEnabled] = useState(false);
+  const [isTogglingPush, setIsTogglingPush] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+
+  useEffect(() => {
+    void getPushSubscriptionStatus().then(setDevicePushEnabled);
+  }, []);
 
   const { data: ghData } = useQuery({
     queryKey: ['github', 'profile'],
@@ -113,21 +120,30 @@ export function SettingsPage() {
     },
   });
 
-  async function handleEnablePush() {
+  async function handleTogglePush(nextEnabled: boolean) {
+    if (isTogglingPush) return;
     setPushMessage(null);
-    const result = await subscribeToPushNotifications();
-    if (result.subscribed) {
-      setPushMessage('Push notifications enabled on this device.');
-      updateSettingsMutation.mutate({ pushNotificationsEnabled: true });
-    } else {
-      setPushMessage(result.reason ?? 'Could not enable push notifications.');
+    setIsTogglingPush(true);
+    try {
+      if (nextEnabled) {
+        const result = await subscribeToPushNotifications();
+        if (result.subscribed) {
+          setDevicePushEnabled(true);
+          setPushMessage('Push notifications enabled on this device.');
+          updateSettingsMutation.mutate({ pushNotificationsEnabled: true });
+        } else {
+          setDevicePushEnabled(false);
+          setPushMessage(result.reason ?? 'Could not enable push notifications.');
+        }
+      } else {
+        await unsubscribeFromPushNotifications();
+        setDevicePushEnabled(false);
+        updateSettingsMutation.mutate({ pushNotificationsEnabled: false });
+        setPushMessage('Push notifications disabled for this device.');
+      }
+    } finally {
+      setIsTogglingPush(false);
     }
-  }
-
-  async function handleDisablePush() {
-    await unsubscribeFromPushNotifications();
-    updateSettingsMutation.mutate({ pushNotificationsEnabled: false });
-    setPushMessage('Push notifications disabled for this device.');
   }
 
   function handleConnectSubmit(e: FormEvent) {
@@ -258,27 +274,42 @@ export function SettingsPage() {
           <span>Push Notifications (iPhone &amp; Web)</span>
         </h2>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center justify-between gap-4 py-1">
+          <div>
+            <div className="text-xs font-medium text-slate-900">
+              Enable Push on This Device
+            </div>
+            <div className="text-[11px] text-slate-500">
+              {isPushSupported()
+                ? 'Receive instant Web Push notifications on this browser or iPhone Home Screen'
+                : 'Push notifications require a supported browser or iOS Home Screen PWA (iOS 16.4+)'}
+            </div>
+          </div>
           <button
             type="button"
-            onClick={handleEnablePush}
-            disabled={!isPushSupported()}
-            className="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 disabled:opacity-50"
+            role="switch"
+            aria-checked={devicePushEnabled}
+            aria-label="Enable Push on This Device"
+            disabled={!isPushSupported() || isTogglingPush}
+            onClick={() => handleTogglePush(!devicePushEnabled)}
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed ${
+              devicePushEnabled ? 'bg-emerald-600' : 'bg-slate-200'
+            }`}
           >
-            Enable Push on This Device
+            <span
+              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                devicePushEnabled ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
           </button>
-          <button
-            type="button"
-            onClick={handleDisablePush}
-            className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium"
-          >
-            Disable Push
-          </button>
+        </div>
+
+        <div className="flex items-center justify-end">
           <button
             type="button"
             onClick={() => testNotificationMutation.mutate()}
             disabled={testNotificationMutation.isPending}
-            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors shadow-2xs"
+            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors shadow-2xs"
           >
             <Send className="w-3.5 h-3.5" />
             <span>
@@ -305,7 +336,8 @@ export function SettingsPage() {
             2. Tap <strong>Share → Add to Home Screen</strong>.
           </p>
           <p>
-            3. Launch GitPulse from your Home Screen and tap <strong>Enable Push on This Device</strong> above.
+            3. Launch GitPulse from your Home Screen and turn on the{' '}
+            <strong>Enable Push on This Device</strong> switch above.
           </p>
         </div>
       </section>
