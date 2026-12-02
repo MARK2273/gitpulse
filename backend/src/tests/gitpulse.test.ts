@@ -253,6 +253,15 @@ describe('GitPulse Backend E2E & Polling Engine', () => {
       .get(`/api/repositories/${repoId}/checkpoints`)
       .set('Cookie', authCookie);
     expect(historyRes.body.checkpoints).toHaveLength(2);
+
+    // Activities from previous checkpoint must no longer be shown
+    const actsAfterCp2Res = await request(app).get('/api/activities').set('Cookie', authCookie);
+    expect(actsAfterCp2Res.body.activities).toHaveLength(0);
+
+    const repoActsAfterCp2Res = await request(app)
+      .get(`/api/repositories/${repoId}/activities`)
+      .set('Cookie', authCookie);
+    expect(repoActsAfterCp2Res.body.activities).toHaveLength(0);
   });
 
   it('cleans up expired (410) push subscriptions automatically', async () => {

@@ -15,8 +15,17 @@ function filterActivities(
 ) {
   const userRepos = store.data.repositories.filter((r) => r.userId === userId);
   const repoMap = new Map(userRepos.map((r) => [r.id, r]));
+  const activeCheckpointByRepo = new Map<string, string>();
+  for (const cp of store.data.checkpoints) {
+    if (cp.isActive && repoMap.has(cp.repositoryId)) {
+      activeCheckpointByRepo.set(cp.repositoryId, cp.id);
+    }
+  }
 
-  let list = store.data.activities.filter((a) => repoMap.has(a.repositoryId));
+  let list = store.data.activities.filter((a) => {
+    const activeCpId = activeCheckpointByRepo.get(a.repositoryId);
+    return Boolean(activeCpId && a.checkpointId === activeCpId);
+  });
 
   if (query.repositoryId) {
     list = list.filter((a) => a.repositoryId === query.repositoryId);
