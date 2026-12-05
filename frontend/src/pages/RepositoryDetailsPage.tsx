@@ -464,7 +464,7 @@ export function RepositoryDetailsPage() {
             <span>Branch Monitoring</span>
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Choose which branches to inspect during hourly polling.
+            Choose which branches to inspect during scheduled polling.
           </p>
         </div>
 

@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
-import { getNextHourlyRunIso } from '../jobs/githubPolling.job.js';
+import { getNextScheduledRunIso } from '../jobs/githubPolling.job.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { store } from '../repositories/store.js';
 import { runScheduledPollingCycle, syncRepository } from '../services/polling.service.js';
@@ -26,11 +26,11 @@ export async function triggerCronPoll(req: Request, res: Response): Promise<void
     }
   }
 
-  logger.info('[CRON] Hourly scheduled polling started');
+  logger.info('[CRON] Scheduled 30-minute polling started');
   const results = await runScheduledPollingCycle();
   const activitiesFound = results.reduce((sum, r) => sum + r.activitiesFound, 0);
 
-  logger.info('[CRON] Hourly scheduled polling finished', {
+  logger.info('[CRON] Scheduled 30-minute polling finished', {
     repositoriesProcessed: results.length,
     activitiesFound,
     summary: results.map((r) => `${r.repositoryFullName}:${r.status}(${r.activitiesFound})`),
@@ -133,7 +133,7 @@ export function getMonitoringStatus(req: AuthRequest, res: Response): void {
       newCommitsCount,
       newPrsCount,
       lastSuccessfulSyncAt: syncedTimestamps[0] ?? null,
-      nextScheduledSyncAt: settings.autoPollingEnabled ? getNextHourlyRunIso() : null,
+      nextScheduledSyncAt: settings.autoPollingEnabled ? getNextScheduledRunIso() : null,
       autoPollingEnabled: settings.autoPollingEnabled,
       pushSubscriptionCount,
     },

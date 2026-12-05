@@ -6,11 +6,15 @@ import { logger } from '../utils/logger.js';
 let pollingTask: ScheduledTask | null = null;
 let isCycleRunning = false;
 
-export function getNextHourlyRunIso(): string {
+export function getNextScheduledRunIso(): string {
   const now = new Date();
   const next = new Date(now);
-  next.setMinutes(0, 0, 0);
-  next.setHours(next.getHours() + 1);
+  if (next.getMinutes() < 30) {
+    next.setMinutes(30, 0, 0);
+  } else {
+    next.setMinutes(0, 0, 0);
+    next.setHours(next.getHours() + 1);
+  }
   return next.toISOString();
 }
 
@@ -31,10 +35,10 @@ export function startPollingScheduler(): void {
     }
 
     isCycleRunning = true;
-    logger.info('Starting scheduled hourly GitHub polling cycle');
+    logger.info('Starting scheduled 30-minute GitHub polling cycle');
     try {
       const results = await runScheduledPollingCycle();
-      logger.info('Completed scheduled hourly GitHub polling cycle', {
+      logger.info('Completed scheduled 30-minute GitHub polling cycle', {
         repositoriesProcessed: results.length,
         totalActivities: results.reduce((sum, r) => sum + r.activitiesFound, 0),
       });
@@ -47,7 +51,7 @@ export function startPollingScheduler(): void {
     }
   });
 
-  logger.info('GitHub hourly polling scheduler started', { cron: env.POLLING_CRON });
+  logger.info('GitHub 30-minute polling scheduler started', { cron: env.POLLING_CRON });
 }
 
 export function stopPollingScheduler(): void {

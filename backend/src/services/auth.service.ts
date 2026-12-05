@@ -51,7 +51,7 @@ export async function registerUser(input: {
   const settings: UserSettings = {
     id: store.generateId(),
     userId: user.id,
-    pollingIntervalMinutes: 60,
+    pollingIntervalMinutes: 30,
     autoPollingEnabled: true,
     monitorCommits: true,
     monitorNewPrs: true,

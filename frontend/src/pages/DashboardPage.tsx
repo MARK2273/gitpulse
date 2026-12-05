@@ -165,7 +165,7 @@ export function DashboardPage() {
               ? formatRelativeTime(status?.nextScheduledSyncAt)
               : 'Paused'
           }
-          sub={status?.autoPollingEnabled ? 'Hourly schedule' : 'Auto-polling off'}
+          sub={status?.autoPollingEnabled ? 'Every 30m schedule' : 'Auto-polling off'}
           icon={<Clock className="w-4 h-4 text-slate-600" />}
         />
       </div>

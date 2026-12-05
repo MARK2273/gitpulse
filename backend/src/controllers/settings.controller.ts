@@ -19,7 +19,7 @@ export function getOrCreateSettings(userId: string) {
     settings = {
       id: store.generateId(),
       userId,
-      pollingIntervalMinutes: 60,
+      pollingIntervalMinutes: 30,
       autoPollingEnabled: true,
       monitorCommits: true,
       monitorNewPrs: true,

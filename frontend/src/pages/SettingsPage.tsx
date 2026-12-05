@@ -352,8 +352,8 @@ export function SettingsPage() {
 
           <div className="divide-y divide-slate-100">
             <ToggleRow
-              label="Automatic Hourly Polling"
-              description="Check all active repositories every hour in the background"
+              label="Automatic 30-Minute Polling"
+              description="Check all active repositories every 30 minutes in the background"
               checked={settings.autoPollingEnabled}
               onChange={(v) => updateSettingsMutation.mutate({ autoPollingEnabled: v })}
             />

@@ -22,7 +22,7 @@ const envSchema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional().default(''),
   VAPID_PRIVATE_KEY: z.string().optional().default(''),
   VAPID_SUBJECT: z.string().default('mailto:admin@gitpulse.local'),
-  POLLING_CRON: z.string().default('0 * * * *'),
+  POLLING_CRON: z.string().default('*/30 * * * *'),
   AUTO_POLLING_ENABLED: z
     .string()
     .optional()
