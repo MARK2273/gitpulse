@@ -212,12 +212,15 @@ export function DashboardPage() {
             }
           />
         ) : (
-          <div className="console-ledger grid-cols-1 md:grid-cols-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {repositories.map((repo) => {
               const isSyncingThis =
                 syncRepoMutation.isPending && syncRepoMutation.variables === repo.id;
               return (
-                <div key={repo.id} className="p-4 sm:p-5 flex flex-col justify-between gap-4">
+                <div
+                  key={repo.id}
+                  className="p-4 sm:p-5 rounded-[var(--radius-panel)] bg-[var(--color-paper-2)] border border-[var(--color-rule)] flex flex-col justify-between gap-4"
+                >
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
