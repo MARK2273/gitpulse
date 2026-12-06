@@ -1,7 +1,6 @@
 import { PointerEvent, ReactNode, TouchEvent, useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Activity,
   Bell,
   FolderGit2,
   LayoutDashboard,
@@ -13,6 +12,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '../api/client';
 import { User } from '../types';
+import { BrandMark } from './BrandMark';
 
 interface AppShellProps {
   user: User;
@@ -41,7 +41,6 @@ export function AppShell({ user, children }: AppShellProps) {
     };
   }, []);
 
-  // Automatically check for new PWA deployments when app comes to foreground and reload on SW update
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
 
@@ -102,7 +101,7 @@ export function AppShell({ user, children }: AppShellProps) {
     if (touchStartYRef.current === null || window.scrollY > 0) return;
     const delta = e.touches[0].clientY - touchStartYRef.current;
     if (delta > 0) {
-      setPullDistance(Math.min(80, delta * 0.45));
+      setPullDistance(Math.min(72, delta * 0.45));
     }
   }
 
@@ -130,8 +129,8 @@ export function AppShell({ user, children }: AppShellProps) {
 
   const navItems = [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/repositories', label: 'Repos', icon: FolderGit2 },
-    { to: '/notifications', label: 'Alerts', icon: Bell, badge: unreadCount },
+    { to: '/repositories', label: 'Repositories', mobileLabel: 'Repos', icon: FolderGit2 },
+    { to: '/notifications', label: 'Notifications', mobileLabel: 'Alerts', icon: Bell, badge: unreadCount },
     { to: '/settings', label: 'Settings', icon: Settings },
   ];
 
@@ -196,7 +195,6 @@ export function AppShell({ user, children }: AppShellProps) {
       if (target && target.to !== location.pathname) {
         navigate(target.to);
       }
-      // Reset after click event phase
       setTimeout(() => {
         didDragRef.current = false;
       }, 50);
@@ -207,58 +205,73 @@ export function AppShell({ user, children }: AppShellProps) {
   const highlightedIndex = Math.round(visualIndex);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col md:flex-row">
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-60 md:flex-col md:fixed md:inset-y-0 bg-white border-r border-slate-200/80">
-        <div className="h-16 px-5 flex items-center gap-2.5 border-b border-slate-100">
-          <div className="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center">
-            <Activity className="w-4 h-4 text-emerald-400" />
-          </div>
-          <div>
-            <div className="text-sm font-semibold tracking-tight text-slate-900">GitPulse</div>
-            <div className="text-[11px] text-slate-500">Activity Monitor</div>
-          </div>
+    <div className="min-h-screen bg-[var(--color-paper)] text-[var(--color-ink)] flex flex-col md:flex-row">
+      {/* Desktop Navigation Rail */}
+      <aside className="hidden md:flex md:w-60 md:flex-col md:fixed md:inset-y-0 bg-[var(--color-paper-2)] border-r border-[var(--color-rule)]">
+        <div className="h-14 px-5 flex items-center gap-2.5 border-b border-[var(--color-rule)]">
+          <BrandMark className="w-5 h-5 text-[var(--color-ink)] shrink-0" />
+          <span className="text-base font-medium tracking-[-0.02em] text-[var(--color-ink)]">
+            GitPulse
+          </span>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1">
+        <nav aria-label="Primary" className="flex-1 px-3 py-4 space-y-1">
           {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.to === '/'}
               className={({ isActive }) =>
-                `flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                `relative flex items-center justify-between h-9 px-3 rounded-[var(--radius-control)] text-[13px] font-medium transition-[background-color,color] duration-[var(--dur-micro)] ease-[var(--ease-out)] ${
                   isActive
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    ? 'bg-[var(--color-paper-3)] text-[var(--color-ink)]'
+                    : 'text-[var(--color-ink-2)] hover:bg-[var(--color-paper-3)] hover:text-[var(--color-ink)]'
                 }`
               }
             >
-              <span className="flex items-center gap-2.5">
-                <item.icon className="w-4 h-4" />
-                {item.label}
-              </span>
-              {item.badge ? (
-                <span className="px-1.5 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500 text-white">
-                  {item.badge > 99 ? '99+' : item.badge}
-                </span>
-              ) : null}
+              {({ isActive }) => (
+                <>
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-[var(--color-accent)]"
+                    />
+                  )}
+                  <span className="flex items-center gap-2.5">
+                    <item.icon
+                      className={`w-4 h-4 shrink-0 ${
+                        isActive ? 'text-[var(--color-ink)]' : 'text-[var(--color-muted)]'
+                      }`}
+                      strokeWidth={1.6}
+                    />
+                    <span>{item.label}</span>
+                  </span>
+                  {item.badge ? (
+                    <span className="font-mono-measured text-[11px] font-medium px-1.5 py-0.5 rounded-[var(--radius-tag)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
+                      {item.badge > 99 ? '99+' : item.badge}
+                    </span>
+                  ) : null}
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
 
-        <div className="p-4 border-t border-slate-100 flex items-center justify-between gap-2">
+        <div className="p-4 border-t border-[var(--color-rule)] flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-xs font-medium text-slate-900 truncate">{user.name}</div>
-            <div className="text-[11px] text-slate-500 truncate">{user.email}</div>
+            <div className="text-[13px] font-medium text-[var(--color-ink)] truncate">
+              {user.name}
+            </div>
+            <div className="text-[11px] text-[var(--color-muted)] truncate">{user.email}</div>
           </div>
           <button
             type="button"
             onClick={handleLogout}
             title="Sign out"
-            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+            aria-label="Sign out"
+            className="p-2 rounded-[var(--radius-control)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors duration-[var(--dur-micro)] cursor-pointer"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-4 h-4" strokeWidth={1.6} />
           </button>
         </div>
       </aside>
@@ -271,13 +284,11 @@ export function AppShell({ user, children }: AppShellProps) {
         className="flex-1 md:pl-60 flex flex-col min-h-screen"
       >
         {/* Mobile Top Bar */}
-        <header className="md:hidden sticky top-0 z-30 bg-white/80 backdrop-blur-xl backdrop-saturate-150 border-b border-slate-200/70 pt-safe">
+        <header className="md:hidden sticky top-0 z-30 bg-[var(--color-paper-2)]/95 backdrop-blur-md border-b border-[var(--color-rule)] pt-safe">
           <div className="h-14 px-4 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center">
-                <Activity className="w-3.5 h-3.5 text-emerald-400" />
-              </div>
-              <span className="text-base font-semibold tracking-tight text-slate-900">
+            <div className="flex items-center gap-2.5">
+              <BrandMark className="w-5 h-5 text-[var(--color-ink)]" />
+              <span className="text-base font-medium tracking-[-0.02em] text-[var(--color-ink)]">
                 GitPulse
               </span>
             </div>
@@ -285,19 +296,22 @@ export function AppShell({ user, children }: AppShellProps) {
               <button
                 type="button"
                 onClick={handleManualRefresh}
-                className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"
+                className="p-2 rounded-[var(--radius-control)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors"
                 aria-label="Refresh app"
-                title="Refresh data & check for updates"
+                title="Refresh data and check for updates"
               >
-                <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                <RefreshCw
+                  className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`}
+                  strokeWidth={1.6}
+                />
               </button>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"
+                className="p-2 rounded-[var(--radius-control)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors"
                 aria-label="Sign out"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-4 h-4" strokeWidth={1.6} />
               </button>
             </div>
           </div>
@@ -305,55 +319,54 @@ export function AppShell({ user, children }: AppShellProps) {
 
         {pullDistance > 8 && (
           <div
-            className="md:hidden flex items-center justify-center overflow-hidden text-xs text-slate-500 transition-all"
+            className="md:hidden flex items-center justify-center overflow-hidden text-xs text-[var(--color-muted)] transition-[opacity] duration-[var(--dur-micro)]"
             style={{ height: `${pullDistance}px` }}
           >
             <RefreshCw
-              className={`w-4 h-4 mr-1.5 ${
-                pullDistance >= 52 ? 'text-slate-900 animate-spin' : 'text-slate-400'
+              className={`w-3.5 h-3.5 mr-1.5 ${
+                pullDistance >= 52 ? 'text-[var(--color-ink)] animate-spin' : 'text-[var(--color-muted)]'
               }`}
+              strokeWidth={1.6}
             />
             <span>{pullDistance >= 52 ? 'Release to refresh' : 'Pull to refresh'}</span>
           </div>
         )}
 
         {!isOnline && (
-          <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-800 flex items-center justify-center gap-1.5">
-            <WifiOff className="w-3.5 h-3.5" />
-            <span>You are offline. Showing cached data.</span>
+          <div className="bg-[var(--color-warn-soft)] border-b border-[var(--color-rule)] px-4 py-2 text-xs text-[var(--color-ink)] flex items-center justify-center gap-2">
+            <WifiOff className="w-3.5 h-3.5 text-[var(--color-warn)]" strokeWidth={1.6} />
+            <span>Offline mode: showing cached data</span>
           </div>
         )}
 
-        <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-5 pb-28 md:pb-8">
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28 md:pb-12">
           {children}
         </main>
 
-        {/* Mobile Floating Liquid Glass Navigation */}
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 pointer-events-none px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
-          <div className="pointer-events-auto relative mx-auto max-w-md rounded-[28px] p-1.5 liquid-glass touch-none select-none">
+        {/* Mobile Bottom Navigation */}
+        <nav
+          aria-label="Mobile"
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 pointer-events-none px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
+        >
+          <div className="pointer-events-auto relative mx-auto max-w-md rounded-[var(--radius-panel)] p-1 bg-[var(--color-paper-2)]/95 backdrop-blur-md border border-[var(--color-rule-2)] shadow-[var(--shadow-float)] touch-none select-none">
             <div
               ref={trackRef}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerEnd}
               onPointerCancel={handlePointerEnd}
-              className="relative grid grid-cols-4 h-14 cursor-grab active:cursor-grabbing"
+              className="relative grid grid-cols-4 h-13 cursor-grab active:cursor-grabbing"
             >
-              {/* Spring-animated active glass lens (follows finger during drag) */}
               <div
                 aria-hidden="true"
                 className={`pointer-events-none absolute inset-y-0 left-0 w-1/4 p-0.5 ${
                   isDragging
                     ? 'transition-none'
-                    : 'transition-transform duration-400 ease-[cubic-bezier(0.34,1.56,0.64,1)]'
+                    : 'transition-transform duration-[var(--dur-short)] ease-[var(--ease-out)]'
                 }`}
                 style={{ transform: `translateX(${visualIndex * 100}%)` }}
               >
-                <div
-                  className={`w-full h-full rounded-[22px] liquid-glass-pill transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                    isDragging ? 'scale-108' : 'scale-100'
-                  }`}
-                />
+                <div className="w-full h-full rounded-[var(--radius-control)] bg-[var(--color-paper-3)] border border-[var(--color-rule)]" />
               </div>
 
               {navItems.map((item, idx) => {
@@ -369,25 +382,21 @@ export function AppShell({ user, children }: AppShellProps) {
                       }
                     }}
                     draggable={false}
-                    className={`relative z-10 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] select-none ${
+                    className={`relative z-10 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors duration-[var(--dur-micro)] ease-[var(--ease-out)] select-none ${
                       active
-                        ? 'text-slate-900 scale-105'
-                        : 'text-slate-500 hover:text-slate-700'
+                        ? 'text-[var(--color-ink)]'
+                        : 'text-[var(--color-muted)] hover:text-[var(--color-ink-2)]'
                     }`}
                   >
-                    <div
-                      className={`relative transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                        active ? '-translate-y-0.5' : ''
-                      }`}
-                    >
-                      <item.icon className="w-5 h-5" strokeWidth={active ? 2.2 : 1.8} />
+                    <div className="relative">
+                      <item.icon className="w-[18px] h-[18px]" strokeWidth={active ? 1.9 : 1.5} />
                       {item.badge ? (
-                        <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 flex items-center justify-center text-[10px] font-semibold rounded-full bg-emerald-500 text-white shadow-xs">
+                        <span className="font-mono-measured absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 flex items-center justify-center text-[10px] font-medium rounded-[var(--radius-tag)] bg-[var(--color-accent)] text-[var(--color-accent-ink)]">
                           {item.badge > 99 ? '99+' : item.badge}
                         </span>
                       ) : null}
                     </div>
-                    <span>{item.label}</span>
+                    <span>{item.mobileLabel ?? item.label}</span>
                   </NavLink>
                 );
               })}

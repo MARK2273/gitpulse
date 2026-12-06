@@ -1,5 +1,6 @@
-import { ReactNode } from 'react';
-import { AlertTriangle, X } from 'lucide-react';
+import { ReactNode, useEffect } from 'react';
+import { X } from 'lucide-react';
+import { Button } from './ui/Button';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -24,55 +25,56 @@ export function ConfirmDialog({
   onCancel,
   children,
 }: ConfirmDialogProps) {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !loading) {
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, loading, onCancel]);
+
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-xl p-5 space-y-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-dialog-title"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[color-mix(in_oklab,var(--color-ink)_35%,transparent)] p-4"
+    >
+      <div className="w-full max-w-md rounded-[var(--radius-panel)] bg-[var(--color-paper-2)] border border-[var(--color-rule-2)] shadow-[var(--shadow-float)] p-5 space-y-4">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div
-              className={`p-2 rounded-xl ${
-                destructive ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-600'
-              }`}
-            >
-              <AlertTriangle className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-semibold text-slate-900">{title}</h3>
-          </div>
+          <h3 id="confirm-dialog-title" className="text-base font-medium text-[var(--color-ink)]">
+            {title}
+          </h3>
           <button
             type="button"
             onClick={onCancel}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+            disabled={loading}
+            aria-label="Close dialog"
+            className="p-1.5 rounded-[var(--radius-control)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <p className="text-sm text-slate-600 leading-relaxed">{description}</p>
+        <p className="text-[13px] text-[var(--color-ink-2)] leading-relaxed">{description}</p>
         {children}
 
-        <div className="flex items-center justify-end gap-2.5 pt-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={loading}
-            className="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
-          >
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--color-rule)]">
+          <Button variant="secondary" onClick={onCancel} disabled={loading}>
             Cancel
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant={destructive ? 'danger' : 'primary'}
             onClick={onConfirm}
             disabled={loading}
-            className={`px-4 py-2.5 rounded-xl text-sm font-medium text-white transition-colors disabled:opacity-50 ${
-              destructive
-                ? 'bg-rose-600 hover:bg-rose-700'
-                : 'bg-slate-900 hover:bg-slate-800'
-            }`}
           >
             {loading ? 'Working...' : confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

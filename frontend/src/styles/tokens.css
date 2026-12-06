@@ -1,0 +1,62 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: console (paper) · dealt: 2/3, seed github-commit-pull-request-5efd·d167cf3d·2026-12-06·r0 · v2.0.0 */
+/* Critique: Warm stone instrument ground with 1px hairline panels, Host Grotesk for reading, Atkinson Hyperlegible Mono for measured telemetry, amber for operator actions and cool blue for instruments. */
+
+:root {
+  /* Surfaces */
+  --color-paper: oklch(98% 0.006 85);
+  --color-paper-2: oklch(99.5% 0.003 85);
+  --color-paper-3: oklch(94.8% 0.007 85);
+
+  /* Ink */
+  --color-ink: oklch(19% 0.010 60);
+  --color-ink-2: oklch(34% 0.010 60);
+  --color-muted: oklch(50% 0.010 60);
+
+  /* Hairlines */
+  --color-rule: oklch(88.5% 0.008 85);
+  --color-rule-2: oklch(78% 0.010 85);
+
+  /* Accent: Operator / Person (Amber) */
+  --color-accent: oklch(54% 0.14 70);
+  --color-accent-hover: oklch(48% 0.14 70);
+  --color-accent-ink: oklch(99% 0.004 85);
+  --color-accent-soft: oklch(93.5% 0.038 75);
+  --color-focus: oklch(54% 0.14 70);
+
+  /* Instrument: Telemetry / PRs (Cool Blue) */
+  --color-cool: oklch(49% 0.13 245);
+  --color-cool-soft: oklch(93.5% 0.028 245);
+
+  /* Semantic Status */
+  --color-ok: oklch(46% 0.13 150);
+  --color-ok-soft: oklch(94% 0.032 150);
+  --color-warn: oklch(54% 0.14 70);
+  --color-warn-soft: oklch(94% 0.035 75);
+  --color-bad: oklch(50% 0.17 25);
+  --color-bad-soft: oklch(94% 0.032 25);
+
+  /* Typography */
+  --font-display: "Host Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-body: var(--font-display);
+  --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --tracking-display: -0.025em;
+  --display-weight: 500;
+
+  /* Geometry */
+  --radius-panel: 10px;
+  --radius-control: 6px;
+  --radius-tag: 4px;
+  --radius-pill: 9999px;
+  --rule-hair: 1px;
+
+  /* Depth (restrained light-mode hairlines) */
+  --shadow-subtle: 0 1px 2px oklch(19% 0.010 60 / 0.04);
+  --shadow-float: 0 10px 28px -8px oklch(19% 0.010 60 / 0.12), 0 2px 6px -2px oklch(19% 0.010 60 / 0.05);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-micro: 140ms;
+  --dur-short: 200ms;
+  --dur-medium: 320ms;
+}

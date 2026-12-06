@@ -1,15 +1,14 @@
 import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ExternalLink,
-  FolderGit2,
-  Plus,
-  RefreshCw,
-  Trash2,
-} from 'lucide-react';
+import { ExternalLink, FolderGit2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Button } from '../components/ui/Button';
+import { EmptyState, NoticeBanner, SkeletonList } from '../components/ui/Feedback';
+import { Input } from '../components/ui/Input';
+import { Panel, SectionHeader } from '../components/ui/Panel';
+import { Switch } from '../components/ui/Switch';
 import { GitHubProfile, GitHubRepoOption, Repository } from '../types';
 import { formatRelativeTime, useTimeTick } from '../utils/time';
 
@@ -108,74 +107,86 @@ export function RepositoriesPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900">Repositories</h1>
-        <p className="text-xs text-slate-500 mt-0.5">
-          Add and configure independent monitoring per repository
+    <div className="space-y-8">
+      <header className="pb-4 border-b border-[var(--color-rule)]">
+        <h1 className="text-2xl sm:text-[28px] font-medium text-[var(--color-ink)] leading-tight">
+          Repositories
+        </h1>
+        <p className="text-[13px] text-[var(--color-muted)] mt-1">
+          Add repositories and manage per-repository monitoring state
         </p>
-      </div>
+      </header>
 
       {!ghProfileData?.profile && (
-        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3">
-          <div className="text-xs text-amber-900">
-            Connect your GitHub Personal Access Token before adding repositories.
-          </div>
-          <Link
-            to="/settings"
-            className="shrink-0 px-3 py-1.5 rounded-xl bg-amber-900 text-white text-xs font-medium"
-          >
-            Connect GitHub
-          </Link>
-        </div>
+        <NoticeBanner
+          tone="warn"
+          action={
+            <Link
+              to="/settings"
+              className="inline-flex items-center justify-center h-7 px-2.5 rounded-[var(--radius-tag)] bg-[var(--color-ink)] text-[var(--color-paper-2)] text-xs font-medium"
+            >
+              Connect GitHub
+            </Link>
+          }
+        >
+          Connect your GitHub Personal Access Token before adding repositories
+        </NoticeBanner>
       )}
 
-      {/* Add Repository Card */}
-      <div className="rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-4 space-y-4">
+      {/* Add Repository Panel */}
+      <Panel className="p-4 sm:p-5 space-y-4">
+        <SectionHeader
+          title="Add repository"
+          description="Enter an owner/repository slug or browse repositories accessible to your token"
+        />
+
         <form onSubmit={handleManualAdd} className="flex flex-col sm:flex-row gap-2">
-          <input
+          <Input
             type="text"
             value={manualRepo}
             onChange={(e) => setManualRepo(e.target.value)}
-            placeholder="owner/repository (e.g. company/frontend)"
+            placeholder="owner/repository"
             disabled={!ghProfileData?.profile}
-            className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50"
+            className="flex-1"
           />
-          <button
+          <Button
             type="submit"
+            variant="primary"
+            size="md"
             disabled={!ghProfileData?.profile || addMutation.isPending}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 disabled:opacity-50"
           >
-            <Plus className="w-4 h-4" />
-            <span>{addMutation.isPending ? 'Adding...' : 'Add Repository'}</span>
-          </button>
+            <Plus className="w-4 h-4" strokeWidth={1.6} />
+            <span>{addMutation.isPending ? 'Adding' : 'Add repository'}</span>
+          </Button>
         </form>
 
         {error && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+          <NoticeBanner tone="error" onDismiss={() => setError(null)}>
             {error}
-          </div>
+          </NoticeBanner>
         )}
 
         {ghProfileData?.profile && (
-          <div>
+          <div className="pt-1">
             <button
               type="button"
               onClick={() => setShowPicker((v) => !v)}
-              className="text-xs font-medium text-slate-600 hover:text-slate-900"
+              className="text-xs font-medium text-[var(--color-ink-2)] hover:text-[var(--color-ink)] underline decoration-[var(--color-rule-2)] underline-offset-4 cursor-pointer"
             >
-              {showPicker ? 'Hide accessible GitHub repositories' : 'Browse accessible GitHub repositories →'}
+              {showPicker
+                ? 'Hide accessible GitHub repositories'
+                : 'Browse accessible GitHub repositories'}
             </button>
 
             {showPicker && (
-              <div className="mt-3 max-h-64 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+              <div className="mt-3 max-h-64 overflow-y-auto border border-[var(--color-rule)] rounded-[var(--radius-control)] divide-y divide-[var(--color-rule)] bg-[var(--color-paper)]">
                 {accessibleLoading ? (
-                  <div className="p-4 text-xs text-slate-500 text-center">
-                    Fetching repositories from GitHub...
+                  <div className="p-4 text-xs text-[var(--color-muted)] text-center">
+                    Fetching repositories from GitHub
                   </div>
                 ) : accessibleRepos.length === 0 ? (
-                  <div className="p-4 text-xs text-slate-500 text-center">
-                    No accessible repositories found.
+                  <div className="p-4 text-xs text-[var(--color-muted)] text-center">
+                    No accessible repositories found
                   </div>
                 ) : (
                   accessibleRepos.map((r) => {
@@ -183,22 +194,30 @@ export function RepositoriesPage() {
                     return (
                       <div
                         key={r.id}
-                        className="p-3 flex items-center justify-between gap-2 text-xs"
+                        className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
                       >
                         <div className="min-w-0">
-                          <div className="font-medium text-slate-900 truncate">{r.fullName}</div>
-                          <div className="text-[11px] text-slate-500">
-                            Default: {r.defaultBranch} · {r.private ? 'Private' : 'Public'}
+                          <div className="font-medium text-[var(--color-ink)] truncate">
+                            {r.fullName}
+                          </div>
+                          <div className="text-[11px] text-[var(--color-muted)] mt-0.5 flex items-center gap-3">
+                            <span>
+                              Branch{' '}
+                              <span className="font-mono-measured text-[var(--color-ink-2)]">
+                                {r.defaultBranch}
+                              </span>
+                            </span>
+                            <span>{r.private ? 'Private' : 'Public'}</span>
                           </div>
                         </div>
-                        <button
-                          type="button"
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           disabled={alreadyAdded || addMutation.isPending}
                           onClick={() => addMutation.mutate(r.fullName)}
-                          className="shrink-0 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium disabled:opacity-50"
                         >
                           {alreadyAdded ? 'Added' : 'Select'}
-                        </button>
+                        </Button>
                       </div>
                     );
                   })
@@ -207,109 +226,123 @@ export function RepositoriesPage() {
             )}
           </div>
         )}
-      </div>
+      </Panel>
 
       {/* Repository List */}
-      {isLoading ? (
-        <div className="p-6 rounded-2xl bg-white border border-slate-200/80 text-xs text-slate-500 text-center">
-          Loading repositories...
-        </div>
-      ) : repositories.length === 0 ? (
-        <div className="p-8 rounded-2xl bg-white border border-slate-200/80 text-center space-y-2">
-          <FolderGit2 className="w-8 h-8 text-slate-300 mx-auto" />
-          <p className="text-sm font-medium text-slate-800">No repositories added</p>
-          <p className="text-xs text-slate-500">Add a repository above to configure developers and checkpoints.</p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {repositories.map((repo) => (
-            <div
-              key={repo.id}
-              className="rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-4 space-y-3"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <Link
-                      to={`/repositories/${repo.id}`}
-                      className="text-sm font-semibold text-slate-900 hover:underline truncate"
-                    >
-                      {repo.fullName}
-                    </Link>
-                    <a
-                      href={repo.htmlUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-slate-400 hover:text-slate-700"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Default branch: <span className="font-mono">{repo.defaultBranch}</span> · Last sync:{' '}
-                    {formatRelativeTime(repo.lastSyncedAt)}
-                  </p>
-                </div>
+      <section className="space-y-3">
+        <SectionHeader title={`Configured repositories (${repositories.length})`} />
 
-                <label className="inline-flex items-center gap-2 cursor-pointer shrink-0">
-                  <input
-                    type="checkbox"
-                    checked={repo.isMonitoringEnabled}
-                    onChange={(e) =>
-                      toggleMutation.mutate({
-                        id: repo.id,
-                        isMonitoringEnabled: e.target.checked,
-                      })
-                    }
-                    className="w-4 h-4 rounded accent-slate-900"
-                  />
-                  <span className="text-xs font-medium text-slate-700">Monitor</span>
-                </label>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                <div className="flex items-center gap-2">
-                  <Link
-                    to={`/repositories/${repo.id}`}
-                    className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-medium hover:bg-slate-800"
-                  >
-                    Configure
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => syncMutation.mutate(repo.id)}
-                    disabled={syncMutation.isPending}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700"
-                  >
-                    <RefreshCw
-                      className={`w-3.5 h-3.5 ${
-                        syncMutation.isPending && syncMutation.variables === repo.id
-                          ? 'animate-spin'
-                          : ''
-                      }`}
-                    />
-                    <span>Sync</span>
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setDeleteTarget(repo)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                  title="Remove repository"
+        {isLoading ? (
+          <SkeletonList rows={3} />
+        ) : repositories.length === 0 ? (
+          <EmptyState
+            icon={<FolderGit2 className="w-7 h-7" strokeWidth={1.5} />}
+            title="No repositories added"
+            description="Add a repository above to configure monitored developers and checkpoint baselines"
+          />
+        ) : (
+          <Panel className="divide-y divide-[var(--color-rule)]">
+            {repositories.map((repo) => {
+              const isSyncingThis =
+                syncMutation.isPending && syncMutation.variables === repo.id;
+              return (
+                <div
+                  key={repo.id}
+                  className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
                 >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Link
+                        to={`/repositories/${repo.id}`}
+                        className="text-[15px] font-medium text-[var(--color-ink)] hover:underline decoration-[var(--color-rule-2)] underline-offset-4 truncate"
+                      >
+                        {repo.fullName}
+                      </Link>
+                      <a
+                        href={repo.htmlUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`Open ${repo.fullName} on GitHub`}
+                        className="text-[var(--color-muted)] hover:text-[var(--color-ink)] shrink-0"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.6} />
+                      </a>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--color-muted)]">
+                      <span>
+                        Branch{' '}
+                        <span className="font-mono-measured text-[var(--color-ink-2)]">
+                          {repo.defaultBranch}
+                        </span>
+                      </span>
+                      <span>
+                        Last sync{' '}
+                        <span className="font-mono-measured text-[var(--color-ink-2)]">
+                          {formatRelativeTime(repo.lastSyncedAt)}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-[var(--color-ink-2)]">Monitor</span>
+                      <Switch
+                        checked={repo.isMonitoringEnabled}
+                        ariaLabel={`Monitor ${repo.fullName}`}
+                        onChange={(checked) =>
+                          toggleMutation.mutate({
+                            id: repo.id,
+                            isMonitoringEnabled: checked,
+                          })
+                        }
+                      />
+                    </div>
+
+                    <div className="h-4 w-px bg-[var(--color-rule)]" aria-hidden="true" />
+
+                    <div className="flex items-center gap-2">
+                      <Link
+                        to={`/repositories/${repo.id}`}
+                        className="inline-flex items-center justify-center h-8 px-3 rounded-[var(--radius-control)] bg-[var(--color-ink)] text-[var(--color-paper-2)] text-xs font-medium hover:bg-[var(--color-ink-2)] transition-colors"
+                      >
+                        Configure
+                      </Link>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => syncMutation.mutate(repo.id)}
+                        disabled={syncMutation.isPending}
+                      >
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${isSyncingThis ? 'animate-spin' : ''}`}
+                          strokeWidth={1.6}
+                        />
+                        <span>Sync</span>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDeleteTarget(repo)}
+                        title="Remove repository"
+                        aria-label={`Remove ${repo.fullName}`}
+                        className="px-2 text-[var(--color-muted)] hover:text-[var(--color-bad)] hover:bg-[var(--color-bad-soft)]"
+                      >
+                        <Trash2 className="w-4 h-4" strokeWidth={1.6} />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </Panel>
+        )}
+      </section>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title="Remove Repository?"
-        description={`Removing ${deleteTarget?.fullName ?? ''} will delete its monitored developers, checkpoints, and detected activity history.`}
+        title="Remove repository?"
+        description={`Removing ${deleteTarget?.fullName ?? ''} deletes its monitored developers, checkpoints, and detected activity history.`}
         confirmLabel="Remove"
         destructive
         loading={deleteMutation.isPending}

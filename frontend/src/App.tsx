@@ -28,8 +28,8 @@ function ProtectedRoutes() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-xs text-slate-500">
-        Loading GitPulse...
+      <div className="min-h-screen bg-[var(--color-paper)] flex items-center justify-center text-xs text-[var(--color-muted)] font-mono-measured">
+        Loading GitPulse
       </div>
     );
   }

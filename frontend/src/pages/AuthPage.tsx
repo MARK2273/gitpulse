@@ -1,8 +1,12 @@
 import { FormEvent, useState } from 'react';
-import { Activity } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
+import { BrandMark } from '../components/BrandMark';
+import { Button } from '../components/ui/Button';
+import { NoticeBanner } from '../components/ui/Feedback';
+import { Input } from '../components/ui/Input';
+import { Panel } from '../components/ui/Panel';
 import { User } from '../types';
 
 export function AuthPage() {
@@ -37,30 +41,32 @@ export function AuthPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center">
-            <Activity className="w-5 h-5 text-emerald-400" />
-          </div>
+    <div className="min-h-screen bg-[var(--color-paper)] flex items-center justify-center p-4">
+      <Panel className="w-full max-w-sm p-6 space-y-6 shadow-[var(--shadow-subtle)]">
+        <div className="flex items-center gap-2.5">
+          <BrandMark className="w-6 h-6 text-[var(--color-ink)]" />
           <div>
-            <h1 className="text-lg font-semibold text-slate-900">GitPulse</h1>
-            <p className="text-xs text-slate-500">Personal GitHub Activity Monitor</p>
+            <h1 className="text-lg font-medium text-[var(--color-ink)] leading-none">GitPulse</h1>
+            <p className="text-xs text-[var(--color-muted)] mt-1">
+              GitHub commit and pull request monitor
+            </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl">
+        <div className="grid grid-cols-2 bg-[var(--color-paper-3)] border border-[var(--color-rule)] p-0.5 rounded-[var(--radius-control)]">
           <button
             type="button"
             onClick={() => {
               setMode('login');
               setError(null);
             }}
-            className={`py-2 text-xs font-medium rounded-lg transition-colors ${
-              mode === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+            className={`h-8 text-xs font-medium rounded-[var(--radius-tag)] transition-[background-color,color] duration-[var(--dur-micro)] cursor-pointer ${
+              mode === 'login'
+                ? 'bg-[var(--color-paper-2)] text-[var(--color-ink)] shadow-[var(--shadow-subtle)]'
+                : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
             }`}
           >
-            Sign In
+            Sign in
           </button>
           <button
             type="button"
@@ -68,69 +74,78 @@ export function AuthPage() {
               setMode('register');
               setError(null);
             }}
-            className={`py-2 text-xs font-medium rounded-lg transition-colors ${
-              mode === 'register' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+            className={`h-8 text-xs font-medium rounded-[var(--radius-tag)] transition-[background-color,color] duration-[var(--dur-micro)] cursor-pointer ${
+              mode === 'register'
+                ? 'bg-[var(--color-paper-2)] text-[var(--color-ink)] shadow-[var(--shadow-subtle)]'
+                : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
             }`}
           >
-            Create Account
+            Create account
           </button>
         </div>
 
-        {error && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
-            {error}
-          </div>
-        )}
+        {error && <NoticeBanner tone="error">{error}</NoticeBanner>}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">Name</label>
-              <input
+              <label
+                htmlFor="auth-name"
+                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1.5"
+              >
+                Name
+              </label>
+              <Input
+                id="auth-name"
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your name"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
               />
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">Email</label>
-            <input
+            <label
+              htmlFor="auth-email"
+              className="block text-xs font-medium text-[var(--color-ink-2)] mb-1.5"
+            >
+              Email
+            </label>
+            <Input
+              id="auth-email"
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">Password</label>
-            <input
+            <label
+              htmlFor="auth-password"
+              className="block text-xs font-medium text-[var(--color-ink-2)] mb-1.5"
+            >
+              Password
+            </label>
+            <Input
+              id="auth-password"
               type="password"
               required
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
+              placeholder="Minimum 6 characters"
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 transition-colors disabled:opacity-50"
-          >
-            {loading ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}
-          </button>
+          <Button type="submit" variant="primary" size="lg" disabled={loading} className="w-full">
+            {loading ? 'Please wait...' : mode === 'login' ? 'Sign in' : 'Create account'}
+          </Button>
         </form>
-      </div>
+      </Panel>
     </div>
   );
 }
