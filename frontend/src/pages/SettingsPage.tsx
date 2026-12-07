@@ -40,7 +40,7 @@ export function SettingsPage() {
     queryFn: () => apiRequest<{ profile: GitHubProfile | null }>('/github/profile'),
   });
 
-  const { data: settingsData } = useQuery({
+  const { data: settingsData, isFetching: settingsFetching } = useQuery({
     queryKey: ['settings'],
     queryFn: () =>
       apiRequest<{ settings: UserSettings; subscribedEndpoints?: string[] }>('/settings'),
@@ -54,11 +54,18 @@ export function SettingsPage() {
 
   // If the backend disabled push or removed this device's subscription, clean up any stale local browser subscription
   useEffect(() => {
-    if (!settingsData || !localEndpoint) return;
+    if (!settingsData || !localEndpoint || isTogglingPush || settingsFetching) return;
     if (!serverAllowsPush || !serverHasEndpoint) {
       void clearLocalPushSubscription().then(() => setLocalEndpoint(null));
     }
-  }, [settingsData, localEndpoint, serverAllowsPush, serverHasEndpoint]);
+  }, [
+    settingsData,
+    localEndpoint,
+    isTogglingPush,
+    settingsFetching,
+    serverAllowsPush,
+    serverHasEndpoint,
+  ]);
 
   const { data: logsData } = useQuery({
     queryKey: ['monitoring', 'logs'],
@@ -142,9 +149,10 @@ export function SettingsPage() {
         const result = await subscribeToPushNotifications();
         if (result.subscribed) {
           const endpoint = await getPushSubscriptionEndpoint();
+          await updateSettingsMutation.mutateAsync({ pushNotificationsEnabled: true });
+          await queryClient.refetchQueries({ queryKey: ['settings'] });
           setLocalEndpoint(endpoint);
           setPushMessage('Push notifications enabled on this device');
-          await updateSettingsMutation.mutateAsync({ pushNotificationsEnabled: true });
         } else {
           setLocalEndpoint(null);
           setPushMessage(result.reason ?? 'Could not enable push notifications');
@@ -153,6 +161,7 @@ export function SettingsPage() {
         await unsubscribeFromPushNotifications();
         setLocalEndpoint(null);
         await updateSettingsMutation.mutateAsync({ pushNotificationsEnabled: false });
+        await queryClient.refetchQueries({ queryKey: ['settings'] });
         setPushMessage('Push notifications disabled for this device');
       }
     } finally {
