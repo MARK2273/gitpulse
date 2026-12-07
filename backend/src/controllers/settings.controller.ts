@@ -36,7 +36,10 @@ export function getOrCreateSettings(userId: string) {
 
 export function getSettings(req: AuthRequest, res: Response): void {
   const settings = getOrCreateSettings(req.userId!);
-  res.json({ settings });
+  const subscribedEndpoints = store.data.pushSubscriptions
+    .filter((s) => s.userId === req.userId!)
+    .map((s) => s.endpoint);
+  res.json({ settings, subscribedEndpoints });
 }
 
 export function updateSettings(req: AuthRequest, res: Response, next: NextFunction): void {

@@ -20,16 +20,33 @@ export function isPushSupported(): boolean {
   );
 }
 
-export async function getPushSubscriptionStatus(): Promise<boolean> {
-  if (!isPushSupported()) return false;
-  if (Notification.permission !== 'granted') return false;
+export async function getPushSubscriptionEndpoint(): Promise<string | null> {
+  if (!isPushSupported()) return null;
+  if (Notification.permission !== 'granted') return null;
   try {
     const registration = await navigator.serviceWorker.ready;
     const subscription = await registration.pushManager.getSubscription();
-    return Boolean(subscription);
+    return subscription?.endpoint ?? null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export async function clearLocalPushSubscription(): Promise<void> {
+  if (!isPushSupported()) return;
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    if (subscription) {
+      await subscription.unsubscribe();
+    }
+  } catch {
+    // Ignore local cleanup errors
+  }
+}
+
+export async function getPushSubscriptionStatus(): Promise<boolean> {
+  return Boolean(await getPushSubscriptionEndpoint());
 }
 
 export async function subscribeToPushNotifications(): Promise<{

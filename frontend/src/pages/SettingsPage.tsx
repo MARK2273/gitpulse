@@ -11,7 +11,8 @@ import { StatusBadge } from '../components/ui/StatusBadge';
 import { Switch } from '../components/ui/Switch';
 import { GitHubProfile, PollingLog, UserSettings } from '../types';
 import {
-  getPushSubscriptionStatus,
+  clearLocalPushSubscription,
+  getPushSubscriptionEndpoint,
   isPushSupported,
   subscribeToPushNotifications,
   unsubscribeFromPushNotifications,
@@ -26,12 +27,12 @@ export function SettingsPage() {
   const [ghEmail, setGhEmail] = useState('');
   const [ghError, setGhError] = useState<string | null>(null);
   const [pushMessage, setPushMessage] = useState<string | null>(null);
-  const [devicePushEnabled, setDevicePushEnabled] = useState(false);
+  const [localEndpoint, setLocalEndpoint] = useState<string | null>(null);
   const [isTogglingPush, setIsTogglingPush] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
   useEffect(() => {
-    void getPushSubscriptionStatus().then(setDevicePushEnabled);
+    void getPushSubscriptionEndpoint().then(setLocalEndpoint);
   }, []);
 
   const { data: ghData } = useQuery({
@@ -41,8 +42,23 @@ export function SettingsPage() {
 
   const { data: settingsData } = useQuery({
     queryKey: ['settings'],
-    queryFn: () => apiRequest<{ settings: UserSettings }>('/settings'),
+    queryFn: () =>
+      apiRequest<{ settings: UserSettings; subscribedEndpoints?: string[] }>('/settings'),
   });
+
+  const serverAllowsPush = Boolean(settingsData?.settings?.pushNotificationsEnabled);
+  const serverHasEndpoint = Boolean(
+    localEndpoint && settingsData?.subscribedEndpoints?.includes(localEndpoint),
+  );
+  const devicePushEnabled = Boolean(localEndpoint && serverAllowsPush && serverHasEndpoint);
+
+  // If the backend disabled push or removed this device's subscription, clean up any stale local browser subscription
+  useEffect(() => {
+    if (!settingsData || !localEndpoint) return;
+    if (!serverAllowsPush || !serverHasEndpoint) {
+      void clearLocalPushSubscription().then(() => setLocalEndpoint(null));
+    }
+  }, [settingsData, localEndpoint, serverAllowsPush, serverHasEndpoint]);
 
   const { data: logsData } = useQuery({
     queryKey: ['monitoring', 'logs'],
@@ -125,17 +141,18 @@ export function SettingsPage() {
       if (nextEnabled) {
         const result = await subscribeToPushNotifications();
         if (result.subscribed) {
-          setDevicePushEnabled(true);
+          const endpoint = await getPushSubscriptionEndpoint();
+          setLocalEndpoint(endpoint);
           setPushMessage('Push notifications enabled on this device');
-          updateSettingsMutation.mutate({ pushNotificationsEnabled: true });
+          await updateSettingsMutation.mutateAsync({ pushNotificationsEnabled: true });
         } else {
-          setDevicePushEnabled(false);
+          setLocalEndpoint(null);
           setPushMessage(result.reason ?? 'Could not enable push notifications');
         }
       } else {
         await unsubscribeFromPushNotifications();
-        setDevicePushEnabled(false);
-        updateSettingsMutation.mutate({ pushNotificationsEnabled: false });
+        setLocalEndpoint(null);
+        await updateSettingsMutation.mutateAsync({ pushNotificationsEnabled: false });
         setPushMessage('Push notifications disabled for this device');
       }
     } finally {
