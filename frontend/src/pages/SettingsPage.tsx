@@ -269,18 +269,19 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-8">
-      <header className="pb-4 border-b border-[var(--color-rule)]">
-        <h1 className="text-2xl sm:text-[28px] font-medium text-[var(--color-ink)] leading-tight">
+      <header className="pb-5 border-b-[1.5px] border-[var(--color-rule)]">
+        <h1 className="text-2xl sm:text-[30px] font-extrabold text-[var(--color-ink)] leading-tight">
           Settings
         </h1>
-        <p className="text-[13px] text-[var(--color-muted)] mt-1">
-          GitHub credentials, push notifications, and polling preferences
+        <p className="text-[13px] font-medium text-[var(--color-muted)] mt-1.5">
+          GitHub credentials, device push alerts, and{' '}
+          <span className="sticker-pill text-[11px] font-extrabold mx-0.5">polling</span> preferences
         </p>
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {/* GitHub Integration */}
-        <Panel className="p-4 sm:p-5 space-y-4">
+        <Panel className="p-5 space-y-4">
           <SectionHeader
             title="GitHub integration"
             action={profile ? <StatusBadge tone="ok">Connected</StatusBadge> : undefined}
@@ -293,20 +294,20 @@ export function SettingsPage() {
           )}
 
           {profile ? (
-            <div className="pt-3 border-t border-[var(--color-rule)] flex items-center justify-between gap-3">
+            <div className="p-3.5 rounded-[14px] bg-[var(--color-paper-3)] border border-[var(--color-rule)] flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 {profile.avatarUrl && (
                   <img
                     src={profile.avatarUrl}
                     alt={profile.githubUsername}
-                    className="w-10 h-10 rounded-full border border-[var(--color-rule)] shrink-0"
+                    className="w-10 h-10 rounded-full border-[1.5px] border-[var(--color-rule)] bg-[var(--color-paper-2)] shrink-0"
                   />
                 )}
                 <div className="min-w-0">
-                  <div className="text-sm font-medium text-[var(--color-ink)] truncate">
+                  <div className="text-sm font-bold text-[var(--color-ink)] truncate">
                     {profile.displayName || profile.githubUsername}
                   </div>
-                  <div className="text-xs text-[var(--color-muted)] truncate">
+                  <div className="text-xs font-medium text-[var(--color-muted)] truncate">
                     @{profile.githubUsername}
                     {profile.email ? ` (${profile.email})` : ''}
                   </div>
@@ -317,21 +318,21 @@ export function SettingsPage() {
                 size="sm"
                 disabled={disconnectMutation.isPending}
                 onClick={() => setConfirmDisconnect(true)}
-                className="hover:text-[var(--color-bad)] hover:border-[var(--color-bad)] shrink-0"
+                className="bg-[var(--color-paper-2)] hover:text-[var(--color-bad)] hover:bg-[var(--color-bad-soft)] hover:border-[var(--color-bad-border)] shrink-0"
               >
-                <Unlink className="w-3.5 h-3.5" strokeWidth={1.6} />
+                <Unlink className="w-3.5 h-3.5" strokeWidth={2} />
                 <span>Disconnect</span>
               </Button>
             </div>
           ) : (
             <form
               onSubmit={handleConnectSubmit}
-              className="space-y-3 pt-2 border-t border-[var(--color-rule)]"
+              className="space-y-3.5 pt-3 border-t-[1.5px] border-[var(--color-rule)]"
             >
-              <div className="text-xs text-[var(--color-ink-2)] flex items-start gap-2 leading-relaxed">
+              <div className="p-3 rounded-[14px] bg-[var(--color-paper-3)] border border-[var(--color-rule)] text-xs font-medium text-[var(--color-ink-2)] flex items-start gap-2.5 leading-relaxed">
                 <ShieldCheck
-                  className="w-4 h-4 text-[var(--color-muted)] shrink-0 mt-0.5"
-                  strokeWidth={1.6}
+                  className="w-4 h-4 text-[var(--color-ink)] shrink-0 mt-0.5"
+                  strokeWidth={2}
                 />
                 <span>
                   Use a read-only fine-grained GitHub PAT (Metadata, Contents, Pull Requests). Your token is encrypted with AES-256-GCM on the server.
@@ -386,7 +387,7 @@ export function SettingsPage() {
         </Panel>
 
         {/* Push Notifications */}
-        <Panel className="p-4 sm:p-5 space-y-4">
+        <Panel className="p-5 space-y-4">
           <SectionHeader
             title="Push notifications"
             description="Deliver Web Push alerts to this browser or iPhone Home Screen"
@@ -397,7 +398,7 @@ export function SettingsPage() {
                 onClick={() => testNotificationMutation.mutate()}
                 disabled={testNotificationMutation.isPending}
               >
-                <Send className="w-3.5 h-3.5" strokeWidth={1.6} />
+                <Send className="w-3.5 h-3.5" strokeWidth={2} />
                 <span>
                   {testNotificationMutation.isPending ? 'Sending' : 'Test notification'}
                 </span>
@@ -405,7 +406,7 @@ export function SettingsPage() {
             }
           />
 
-          <div className="border-t border-[var(--color-rule)]">
+          <div className="border-t-[1.5px] border-[var(--color-rule)] pt-1">
             <Switch
               label="Enable push on this device"
               description={
@@ -425,9 +426,9 @@ export function SettingsPage() {
             </NoticeBanner>
           )}
 
-          <div className="pt-3 border-t border-[var(--color-rule)] text-xs text-[var(--color-muted)] space-y-1 leading-relaxed">
-            <div className="font-medium text-[var(--color-ink-2)] flex items-center gap-1.5">
-              <Smartphone className="w-3.5 h-3.5" strokeWidth={1.6} />
+          <div className="p-3.5 rounded-[14px] bg-[var(--color-paper-3)] border border-[var(--color-rule)] text-xs font-medium text-[var(--color-muted)] space-y-1 leading-relaxed">
+            <div className="font-bold text-[var(--color-ink)] flex items-center gap-1.5">
+              <Smartphone className="w-3.5 h-3.5" strokeWidth={2.1} />
               <span>iPhone Home Screen setup (iOS 16.4+)</span>
             </div>
             <p>1. Open GitPulse in Safari on your iPhone over HTTPS.</p>
@@ -439,7 +440,7 @@ export function SettingsPage() {
 
       {/* Monitoring Preferences */}
       {settings && (
-        <Panel className="p-4 sm:p-5 space-y-2">
+        <Panel className="p-5 space-y-2">
           <SectionHeader title="Monitoring preferences" />
 
           {prefsError && (
@@ -448,7 +449,7 @@ export function SettingsPage() {
             </NoticeBanner>
           )}
 
-          <div className="divide-y divide-[var(--color-rule)] border-t border-[var(--color-rule)] mt-2">
+          <div className="divide-y divide-[var(--color-rule)] border-t-[1.5px] border-[var(--color-rule)] mt-3">
             <Switch
               label="Automatic 30-minute polling"
               description="Check all active repositories every 30 minutes in the background"
@@ -484,33 +485,33 @@ export function SettingsPage() {
       )}
 
       {/* Polling Execution History */}
-      <Panel className="p-4 sm:p-5 space-y-3">
+      <Panel className="p-5 space-y-3">
         <SectionHeader
           title="Polling execution history"
           description="Recent manual and scheduled cron runs"
         />
         {logs.length === 0 ? (
-          <p className="text-xs text-[var(--color-muted)] py-4 border-t border-[var(--color-rule)]">
+          <p className="text-xs font-medium text-[var(--color-muted)] py-4 border-t-[1.5px] border-[var(--color-rule)]">
             No polling runs recorded yet
           </p>
         ) : (
-          <div className="divide-y divide-[var(--color-rule)] border-t border-[var(--color-rule)] max-h-72 overflow-y-auto">
+          <div className="divide-y divide-[var(--color-rule)] border-t-[1.5px] border-[var(--color-rule)] max-h-72 overflow-y-auto">
             {logs.slice(0, 15).map((log) => (
-              <div key={log.id} className="py-3 flex items-center justify-between gap-4 text-xs">
-                <div className="min-w-0 space-y-0.5">
+              <div key={log.id} className="py-3.5 flex items-center justify-between gap-4 text-xs">
+                <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-medium text-[var(--color-ink)] truncate">
+                    <span className="font-bold text-[var(--color-ink)] truncate">
                       {log.repositoryFullName || 'All repositories'}
                     </span>
-                    <span className="font-mono-measured text-[11px] px-1.5 py-0.5 rounded-[var(--radius-tag)] bg-[var(--color-paper-3)] text-[var(--color-ink-2)] shrink-0">
+                    <span className="font-mono-measured text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--color-paper-3)] border border-[var(--color-rule)] text-[var(--color-ink)] shrink-0">
                       {log.triggerType}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[var(--color-muted)]">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-medium text-[var(--color-muted)]">
                     <span className="font-mono-measured">{formatDateTime(log.startedAt)}</span>
                     <span className="font-mono-measured">{log.activitiesFound} new</span>
                     {log.errorMessage && (
-                      <span className="text-[var(--color-bad)]">{log.errorMessage}</span>
+                      <span className="font-bold text-[var(--color-bad)]">{log.errorMessage}</span>
                     )}
                   </div>
                 </div>

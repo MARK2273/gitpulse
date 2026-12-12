@@ -12,11 +12,18 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '../api/client';
 import { User } from '../types';
-import { BrandMark } from './BrandMark';
+import { BrandMark, BrandWordmark } from './BrandMark';
 
 interface AppShellProps {
   user: User;
   children: ReactNode;
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'GP';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 export function AppShell({ user, children }: AppShellProps) {
@@ -221,48 +228,40 @@ export function AppShell({ user, children }: AppShellProps) {
 
   return (
     <div className="min-h-screen bg-[var(--color-paper)] text-[var(--color-ink)] flex flex-col md:flex-row">
-      {/* Desktop Navigation Rail */}
-      <aside className="hidden md:flex md:w-60 md:flex-col md:fixed md:inset-y-0 bg-[var(--color-paper-2)] border-r border-[var(--color-rule)]">
-        <div className="h-14 px-5 flex items-center gap-2.5 border-b border-[var(--color-rule)]">
-          <BrandMark className="w-5 h-5 text-[var(--color-ink)] shrink-0" />
-          <span className="text-base font-medium tracking-[-0.02em] text-[var(--color-ink)]">
-            GitPulse
-          </span>
+      {/* Desktop Warm Sand Sidebar */}
+      <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-[var(--color-paper-3)] border-r-[1.5px] border-[var(--color-rule)]">
+        <div className="h-16 px-5 flex items-center gap-2.5 border-b-[1.5px] border-[var(--color-rule)]">
+          <BrandMark className="w-7 h-7" />
+          <BrandWordmark />
         </div>
 
-        <nav aria-label="Primary" className="flex-1 px-3 py-4 space-y-1">
+        <nav aria-label="Primary" className="flex-1 px-3.5 py-5 space-y-1.5">
           {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.to === '/'}
               className={({ isActive }) =>
-                `relative flex items-center justify-between h-9 px-3 rounded-[var(--radius-control)] text-[13px] font-medium transition-[background-color,color] duration-[var(--dur-micro)] ease-[var(--ease-out)] ${
+                `relative flex items-center justify-between h-10 px-3.5 rounded-full text-[13px] font-bold motion-safe:transition-[background-color,color,border-color,box-shadow] duration-[var(--dur-micro)] ease-[var(--ease-out)] ${
                   isActive
-                    ? 'bg-[var(--color-paper-3)] text-[var(--color-ink)]'
-                    : 'text-[var(--color-ink-2)] hover:bg-[var(--color-paper-3)] hover:text-[var(--color-ink)]'
+                    ? 'bg-[var(--color-paper-2)] text-[var(--color-ink)] border-[1.5px] border-[var(--color-rule)] shadow-[var(--shadow-card-sm)]'
+                    : 'text-[var(--color-muted)] border-[1.5px] border-transparent hover:bg-[var(--color-paper)]/75 hover:text-[var(--color-ink)]'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-[var(--color-accent)]"
-                    />
-                  )}
                   <span className="flex items-center gap-2.5">
                     <item.icon
                       className={`w-4 h-4 shrink-0 ${
                         isActive ? 'text-[var(--color-ink)]' : 'text-[var(--color-muted)]'
                       }`}
-                      strokeWidth={1.6}
+                      strokeWidth={isActive ? 2.2 : 1.8}
                     />
                     <span>{item.label}</span>
                   </span>
                   {item.badge ? (
-                    <span className="font-mono-measured text-[11px] font-medium px-1.5 py-0.5 rounded-[var(--radius-tag)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
+                    <span className="font-mono-measured text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-[var(--color-accent)] text-[var(--color-ink)] border border-[var(--color-accent-lip)] shadow-[0_1px_0_var(--color-accent-lip)]">
                       {item.badge > 99 ? '99+' : item.badge}
                     </span>
                   ) : null}
@@ -272,23 +271,32 @@ export function AppShell({ user, children }: AppShellProps) {
           ))}
         </nav>
 
-        <div className="p-4 border-t border-[var(--color-rule)] flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="text-[13px] font-medium text-[var(--color-ink)] truncate">
-              {user.name}
+        <div className="p-3.5 border-t-[1.5px] border-[var(--color-rule)]">
+          <div className="rounded-[16px] bg-[var(--color-paper)] border-[1.5px] border-[var(--color-rule)] shadow-[var(--shadow-card-sm)] p-2.5 flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-[var(--color-ink)] text-[#FFFFFF] text-[11px] font-extrabold flex items-center justify-center shrink-0">
+                {getInitials(user.name)}
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-[var(--color-ink)] truncate">
+                  {user.name}
+                </div>
+                <div className="text-[11px] font-medium text-[var(--color-muted)] truncate">
+                  {user.email}
+                </div>
+              </div>
             </div>
-            <div className="text-[11px] text-[var(--color-muted)] truncate">{user.email}</div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              title="Sign out"
+              aria-label="Sign out"
+              className="w-8 h-8 inline-flex items-center justify-center rounded-xl bg-[var(--color-paper-3)] border-[1.5px] border-[var(--color-rule-2)] shadow-[0_2px_0_var(--color-rule-2)] text-[var(--color-ink)] hover:bg-[var(--color-paper-4)] active:translate-y-[1px] active:shadow-[0_1px_0_var(--color-rule-2)] transition-all duration-[var(--dur-micro)] cursor-pointer shrink-0 disabled:opacity-45"
+            >
+              <LogOut className="w-3.5 h-3.5" strokeWidth={2} />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            title="Sign out"
-            aria-label="Sign out"
-            className="p-2 rounded-[var(--radius-control)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors duration-[var(--dur-micro)] cursor-pointer disabled:opacity-45"
-          >
-            <LogOut className="w-4 h-4" strokeWidth={1.6} />
-          </button>
         </div>
       </aside>
 
@@ -297,39 +305,37 @@ export function AppShell({ user, children }: AppShellProps) {
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className="flex-1 md:pl-60 flex flex-col min-h-screen"
+        className="flex-1 md:pl-64 flex flex-col min-h-screen"
       >
         {/* Mobile Top Bar */}
-        <header className="md:hidden sticky top-0 z-30 bg-[var(--color-paper-2)]/95 backdrop-blur-md border-b border-[var(--color-rule)] pt-safe">
+        <header className="md:hidden sticky top-0 z-30 bg-[var(--color-paper-3)]/95 backdrop-blur-md border-b-[1.5px] border-[var(--color-rule)] pt-safe">
           <div className="h-14 px-4 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <BrandMark className="w-5 h-5 text-[var(--color-ink)]" />
-              <span className="text-base font-medium tracking-[-0.02em] text-[var(--color-ink)]">
-                GitPulse
-              </span>
+            <div className="flex items-center gap-2">
+              <BrandMark className="w-6 h-6" />
+              <BrandWordmark compact />
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleManualRefresh}
                 disabled={isRefreshing}
-                className="p-2 rounded-[var(--radius-control)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors cursor-pointer disabled:opacity-45"
+                className="w-8 h-8 inline-flex items-center justify-center rounded-xl bg-[var(--color-paper-2)] border-[1.5px] border-[var(--color-rule)] shadow-[0_2px_0_var(--color-rule)] text-[var(--color-ink)] hover:bg-[var(--color-paper)] active:translate-y-[1px] transition-all cursor-pointer disabled:opacity-45"
                 aria-label="Refresh app"
                 title="Refresh data and check for updates"
               >
                 <RefreshCw
-                  className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`}
-                  strokeWidth={1.6}
+                  className={`w-3.5 h-3.5 ${isRefreshing ? 'motion-safe:animate-spin' : ''}`}
+                  strokeWidth={2}
                 />
               </button>
               <button
                 type="button"
                 onClick={handleLogout}
                 disabled={isLoggingOut}
-                className="p-2 rounded-[var(--radius-control)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors cursor-pointer disabled:opacity-45"
+                className="w-8 h-8 inline-flex items-center justify-center rounded-xl bg-[var(--color-paper-2)] border-[1.5px] border-[var(--color-rule)] shadow-[0_2px_0_var(--color-rule)] text-[var(--color-ink)] hover:bg-[var(--color-paper)] active:translate-y-[1px] transition-all cursor-pointer disabled:opacity-45"
                 aria-label="Sign out"
               >
-                <LogOut className="w-4 h-4" strokeWidth={1.6} />
+                <LogOut className="w-3.5 h-3.5" strokeWidth={2} />
               </button>
             </div>
           </div>
@@ -337,36 +343,36 @@ export function AppShell({ user, children }: AppShellProps) {
 
         {pullDistance > 8 && (
           <div
-            className="md:hidden flex items-center justify-center overflow-hidden text-xs text-[var(--color-muted)] transition-[opacity] duration-[var(--dur-micro)]"
+            className="md:hidden flex items-center justify-center overflow-hidden text-xs font-bold text-[var(--color-muted)] transition-[opacity] duration-[var(--dur-micro)]"
             style={{ height: `${pullDistance}px` }}
           >
             <RefreshCw
               className={`w-3.5 h-3.5 mr-1.5 ${
-                pullDistance >= 52 ? 'text-[var(--color-ink)] animate-spin' : 'text-[var(--color-muted)]'
+                pullDistance >= 52 ? 'text-[var(--color-ink)] motion-safe:animate-spin' : 'text-[var(--color-muted)]'
               }`}
-              strokeWidth={1.6}
+              strokeWidth={2}
             />
             <span>{pullDistance >= 52 ? 'Release to refresh' : 'Pull to refresh'}</span>
           </div>
         )}
 
         {!isOnline && (
-          <div className="bg-[var(--color-warn-soft)] border-b border-[var(--color-rule)] px-4 py-2 text-xs text-[var(--color-ink)] flex items-center justify-center gap-2">
-            <WifiOff className="w-3.5 h-3.5 text-[var(--color-warn)]" strokeWidth={1.6} />
+          <div className="bg-[var(--color-warn-soft)] border-b-[1.5px] border-[var(--color-warn-border)] px-4 py-2 text-xs font-bold text-[var(--color-ink)] flex items-center justify-center gap-2">
+            <WifiOff className="w-3.5 h-3.5 text-[var(--color-warn)]" strokeWidth={2} />
             <span>Offline mode: showing cached data</span>
           </div>
         )}
 
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28 md:pb-12">
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-28 md:pb-12">
           {children}
         </main>
 
-        {/* Mobile Bottom Navigation */}
+        {/* Mobile Bottom Floating Pill Dock */}
         <nav
           aria-label="Mobile"
           className="md:hidden fixed bottom-0 inset-x-0 z-30 pointer-events-none px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
         >
-          <div className="pointer-events-auto relative mx-auto max-w-md rounded-[var(--radius-panel)] p-1 bg-[var(--color-paper-2)]/95 backdrop-blur-md border border-[var(--color-rule-2)] shadow-[var(--shadow-float)] touch-none select-none">
+          <div className="pointer-events-auto relative mx-auto max-w-md rounded-[22px] p-1.5 bg-[var(--color-paper-3)]/95 backdrop-blur-md border-[1.5px] border-[var(--color-rule-2)] shadow-[var(--shadow-float)] touch-none select-none">
             <div
               ref={trackRef}
               onPointerDown={handlePointerDown}
@@ -384,7 +390,7 @@ export function AppShell({ user, children }: AppShellProps) {
                 }`}
                 style={{ transform: `translateX(${visualIndex * 100}%)` }}
               >
-                <div className="w-full h-full rounded-[var(--radius-control)] bg-[var(--color-paper-3)] border border-[var(--color-rule)]" />
+                <div className="w-full h-full rounded-[16px] bg-[var(--color-paper-2)] border-[1.5px] border-[var(--color-rule)] shadow-[var(--shadow-card-sm)]" />
               </div>
 
               {navItems.map((item, idx) => {
@@ -400,16 +406,16 @@ export function AppShell({ user, children }: AppShellProps) {
                       }
                     }}
                     draggable={false}
-                    className={`relative z-10 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors duration-[var(--dur-micro)] ease-[var(--ease-out)] select-none ${
+                    className={`relative z-10 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold motion-safe:transition-colors duration-[var(--dur-micro)] ease-[var(--ease-out)] select-none ${
                       active
                         ? 'text-[var(--color-ink)]'
                         : 'text-[var(--color-muted)] hover:text-[var(--color-ink-2)]'
                     }`}
                   >
                     <div className="relative">
-                      <item.icon className="w-[18px] h-[18px]" strokeWidth={active ? 1.9 : 1.5} />
+                      <item.icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.2 : 1.7} />
                       {item.badge ? (
-                        <span className="font-mono-measured absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 flex items-center justify-center text-[10px] font-medium rounded-[var(--radius-tag)] bg-[var(--color-accent)] text-[var(--color-accent-ink)]">
+                        <span className="font-mono-measured absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 flex items-center justify-center text-[10px] font-extrabold rounded-full bg-[var(--color-accent)] border border-[var(--color-accent-lip)] text-[var(--color-ink)]">
                           {item.badge > 99 ? '99+' : item.badge}
                         </span>
                       ) : null}

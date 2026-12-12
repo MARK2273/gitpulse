@@ -9,6 +9,7 @@ import { Button } from '../components/ui/Button';
 import { EmptyState, NoticeBanner, SkeletonList } from '../components/ui/Feedback';
 import { Input } from '../components/ui/Input';
 import { Panel, SectionHeader } from '../components/ui/Panel';
+import { StatusBadge } from '../components/ui/StatusBadge';
 import { Switch } from '../components/ui/Switch';
 import { GitHubProfile, GitHubRepoOption, MonitoringStatus, Repository } from '../types';
 import { formatRelativeTime, useTimeTick } from '../utils/time';
@@ -192,12 +193,13 @@ export function RepositoriesPage() {
 
   return (
     <div className="space-y-8">
-      <header className="pb-4 border-b border-[var(--color-rule)]">
-        <h1 className="text-2xl sm:text-[28px] font-medium text-[var(--color-ink)] leading-tight">
+      <header className="pb-5 border-b-[1.5px] border-[var(--color-rule)]">
+        <h1 className="text-2xl sm:text-[30px] font-extrabold text-[var(--color-ink)] leading-tight">
           Repositories
         </h1>
-        <p className="text-[13px] text-[var(--color-muted)] mt-1">
-          Add repositories and manage per-repository monitoring state
+        <p className="text-[13px] font-medium text-[var(--color-muted)] mt-1.5">
+          Add repositories and control per-repository{' '}
+          <span className="sticker-pill text-[11px] font-extrabold mx-0.5">monitoring</span> state
         </p>
       </header>
 
@@ -213,7 +215,7 @@ export function RepositoriesPage() {
           action={
             <Link
               to="/settings"
-              className="inline-flex items-center justify-center h-7 px-2.5 rounded-[var(--radius-tag)] bg-[var(--color-ink)] text-[var(--color-paper-2)] text-xs font-medium"
+              className="inline-flex items-center justify-center h-8 px-3 rounded-full bg-[var(--color-ink)] text-[#FFFFFF] text-xs font-bold shadow-[0_2px_0_var(--color-navy-lip)]"
             >
               Connect GitHub
             </Link>
@@ -224,20 +226,20 @@ export function RepositoriesPage() {
       )}
 
       {/* Add Repository Panel */}
-      <Panel className="p-4 sm:p-5 space-y-4">
+      <Panel className="p-5 space-y-4">
         <SectionHeader
           title="Add repository"
           description="Enter an owner/repository slug or browse repositories accessible to your token"
         />
 
-        <form onSubmit={handleManualAdd} className="flex flex-col sm:flex-row gap-2">
+        <form onSubmit={handleManualAdd} className="flex flex-col sm:flex-row gap-2.5">
           <Input
             type="text"
             value={manualRepo}
             onChange={(e) => setManualRepo(e.target.value)}
             placeholder="owner/repository"
             disabled={!ghProfileData?.profile || addMutation.isPending}
-            className="flex-1"
+            className="w-full sm:w-auto sm:flex-1"
           />
           <Button
             type="submit"
@@ -245,7 +247,7 @@ export function RepositoriesPage() {
             size="md"
             disabled={!ghProfileData?.profile || addMutation.isPending}
           >
-            <Plus className="w-4 h-4" strokeWidth={1.6} />
+            <Plus className="w-4 h-4" strokeWidth={2.3} />
             <span>{addMutation.isPending ? 'Adding' : 'Add repository'}</span>
           </Button>
         </form>
@@ -261,7 +263,7 @@ export function RepositoriesPage() {
             <button
               type="button"
               onClick={() => setShowPicker((v) => !v)}
-              className="text-xs font-medium text-[var(--color-ink-2)] hover:text-[var(--color-ink)] underline decoration-[var(--color-rule-2)] underline-offset-4 cursor-pointer"
+              className="inline-flex items-center h-8 px-3.5 rounded-full bg-[var(--color-paper-3)] border-[1.5px] border-[var(--color-rule-2)] shadow-[0_2px_0_var(--color-rule-2)] text-xs font-bold text-[var(--color-ink)] hover:bg-[var(--color-paper-4)] cursor-pointer transition-colors"
             >
               {showPicker
                 ? 'Hide accessible GitHub repositories'
@@ -269,13 +271,13 @@ export function RepositoriesPage() {
             </button>
 
             {showPicker && (
-              <div className="mt-3 max-h-64 overflow-y-auto border border-[var(--color-rule)] rounded-[var(--radius-control)] divide-y divide-[var(--color-rule)] bg-[var(--color-paper)]">
+              <div className="mt-3.5 max-h-64 overflow-y-auto border-[1.5px] border-[var(--color-rule)] rounded-[14px] divide-y divide-[var(--color-rule)] bg-[var(--color-paper)]">
                 {accessibleLoading ? (
-                  <div className="p-4 text-xs text-[var(--color-muted)] text-center">
+                  <div className="p-4 text-xs font-semibold text-[var(--color-muted)] text-center">
                     Fetching repositories from GitHub
                   </div>
                 ) : accessibleRepos.length === 0 ? (
-                  <div className="p-4 text-xs text-[var(--color-muted)] text-center">
+                  <div className="p-4 text-xs font-semibold text-[var(--color-muted)] text-center">
                     No accessible repositories found
                   </div>
                 ) : (
@@ -286,16 +288,16 @@ export function RepositoriesPage() {
                     return (
                       <div
                         key={r.id}
-                        className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                        className="px-4 py-3 flex items-center justify-between gap-3 text-xs"
                       >
                         <div className="min-w-0">
-                          <div className="font-medium text-[var(--color-ink)] truncate">
+                          <div className="font-bold text-[var(--color-ink)] truncate">
                             {r.fullName}
                           </div>
-                          <div className="text-[11px] text-[var(--color-muted)] mt-0.5 flex items-center gap-3">
+                          <div className="text-[11px] font-medium text-[var(--color-muted)] mt-0.5 flex items-center gap-3">
                             <span>
                               Branch{' '}
-                              <span className="font-mono-measured text-[var(--color-ink-2)]">
+                              <span className="font-mono-measured font-semibold text-[var(--color-ink-2)]">
                                 {r.defaultBranch}
                               </span>
                             </span>
@@ -303,7 +305,7 @@ export function RepositoriesPage() {
                           </div>
                         </div>
                         <Button
-                          variant="secondary"
+                          variant={alreadyAdded ? 'secondary' : 'primary'}
                           size="sm"
                           disabled={alreadyAdded || addMutation.isPending}
                           onClick={() => addMutation.mutate(r.fullName)}
@@ -321,35 +323,38 @@ export function RepositoriesPage() {
       </Panel>
 
       {/* Repository List */}
-      <section className="space-y-3">
+      <section className="space-y-4">
         <SectionHeader title={`Configured repositories (${repositories.length})`} />
 
         {isLoading ? (
           <SkeletonList rows={3} />
         ) : repositories.length === 0 ? (
           <EmptyState
-            icon={<FolderGit2 className="w-7 h-7" strokeWidth={1.5} />}
+            icon={<FolderGit2 className="w-6 h-6" strokeWidth={1.8} />}
             title="No repositories added"
             description="Add a repository above to configure monitored developers and checkpoint baselines"
           />
         ) : (
-          <Panel className="divide-y divide-[var(--color-rule)]">
+          <Panel className="divide-y divide-[var(--color-rule)] overflow-hidden">
             {repositories.map((repo) => {
               const isSyncingThis =
                 syncMutation.isPending && syncMutation.variables === repo.id;
               return (
                 <div
                   key={repo.id}
-                  className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+                  className="relative p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 hover:bg-[var(--color-paper)]/55 transition-colors"
                 >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2 min-w-0">
+                  <div className="min-w-0 space-y-2">
+                    <div className="flex items-center flex-wrap gap-2.5 min-w-0">
                       <Link
                         to={`/repositories/${repo.id}`}
-                        className="text-[15px] font-medium text-[var(--color-ink)] hover:underline decoration-[var(--color-rule-2)] underline-offset-4 truncate"
+                        className="text-[15px] font-extrabold text-[var(--color-ink)] hover:underline decoration-[var(--color-accent)] decoration-2 underline-offset-4 truncate"
                       >
                         {repo.fullName}
                       </Link>
+                      <StatusBadge tone={repo.isMonitoringEnabled ? 'ok' : 'warn'}>
+                        {repo.isMonitoringEnabled ? 'Active' : 'Paused'}
+                      </StatusBadge>
                       <a
                         href={repo.htmlUrl}
                         target="_blank"
@@ -357,28 +362,28 @@ export function RepositoriesPage() {
                         aria-label={`Open ${repo.fullName} on GitHub`}
                         className="text-[var(--color-muted)] hover:text-[var(--color-ink)] shrink-0"
                       >
-                        <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.6} />
+                        <ExternalLink className="w-3.5 h-3.5" strokeWidth={2} />
                       </a>
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--color-muted)]">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-[var(--color-muted)]">
                       <span>
                         Branch{' '}
-                        <span className="font-mono-measured text-[var(--color-ink-2)]">
+                        <span className="font-mono-measured font-semibold px-2 py-0.5 rounded-full bg-[var(--color-paper-3)] border border-[var(--color-rule)] text-[var(--color-ink)]">
                           {repo.defaultBranch}
                         </span>
                       </span>
                       <span>
                         Last sync{' '}
-                        <span className="font-mono-measured text-[var(--color-ink-2)]">
+                        <span className="font-mono-measured font-semibold text-[var(--color-ink-2)]">
                           {formatRelativeTime(repo.lastSyncedAt)}
                         </span>
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-[var(--color-ink-2)]">Monitor</span>
+                  <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 sm:gap-3 shrink-0">
+                    <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-[var(--color-paper-3)] border border-[var(--color-rule)]">
+                      <span className="text-xs font-bold text-[var(--color-ink)]">Monitor</span>
                       <Switch
                         checked={repo.isMonitoringEnabled}
                         ariaLabel={`Monitor ${repo.fullName}`}
@@ -391,36 +396,35 @@ export function RepositoriesPage() {
                       />
                     </div>
 
-                    <div className="h-4 w-px bg-[var(--color-rule)]" aria-hidden="true" />
-
                     <div className="flex items-center gap-2">
                       <Link
                         to={`/repositories/${repo.id}`}
-                        className="inline-flex items-center justify-center h-8 px-3 rounded-[var(--radius-control)] bg-[var(--color-ink)] text-[var(--color-paper-2)] text-xs font-medium hover:bg-[var(--color-ink-2)] transition-colors"
+                        className="inline-flex items-center justify-center h-9 px-3.5 rounded-[var(--radius-control)] bg-[var(--color-ink)] border-[1.5px] border-[var(--color-navy-lip)] shadow-[0_2px_0_var(--color-navy-lip)] text-[#FFFFFF] text-xs font-bold hover:bg-[#2A2668] active:translate-y-[1px] transition-all"
                       >
                         Configure
                       </Link>
                       <Button
                         variant="secondary"
                         size="sm"
+                        className="h-9"
                         onClick={() => syncMutation.mutate(repo.id)}
                         disabled={isSyncingThis}
                       >
                         <RefreshCw
-                          className={`w-3.5 h-3.5 ${isSyncingThis ? 'animate-spin' : ''}`}
-                          strokeWidth={1.6}
+                          className={`w-3.5 h-3.5 ${isSyncingThis ? 'motion-safe:animate-spin' : ''}`}
+                          strokeWidth={2}
                         />
                         <span>{isSyncingThis ? 'Syncing' : 'Sync'}</span>
                       </Button>
                       <Button
-                        variant="ghost"
-                        size="sm"
+                        variant="secondary"
+                        size="icon"
                         onClick={() => setDeleteTarget(repo)}
                         title="Remove repository"
                         aria-label={`Remove ${repo.fullName}`}
-                        className="px-2 text-[var(--color-muted)] hover:text-[var(--color-bad)] hover:bg-[var(--color-bad-soft)]"
+                        className="text-[var(--color-ink-2)] hover:text-[var(--color-bad)] hover:bg-[var(--color-bad-soft)] hover:border-[var(--color-danger)] hover:shadow-[0_2px_0_var(--color-danger)]"
                       >
-                        <Trash2 className="w-4 h-4" strokeWidth={1.6} />
+                        <Trash2 className="w-4 h-4 shrink-0" strokeWidth={2.1} />
                       </Button>
                     </div>
                   </div>

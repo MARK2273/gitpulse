@@ -1,11 +1,12 @@
 import { forwardRef, InputHTMLAttributes, SelectHTMLAttributes } from 'react';
 
 const baseFieldClass =
-  'h-[38px] w-full px-3 rounded-[var(--radius-control)] bg-[var(--color-paper-2)] border border-[var(--color-rule)] text-[13px] text-[var(--color-ink)] placeholder:text-[var(--color-muted)] transition-[border-color,background-color] duration-[var(--dur-micro)] ease-[var(--ease-out)] hover:border-[var(--color-rule-2)] focus:border-[var(--color-ink-2)] disabled:bg-[var(--color-paper-3)] disabled:text-[var(--color-muted)] disabled:cursor-not-allowed';
+  'h-10 min-h-10 px-3.5 rounded-[var(--radius-control)] bg-[var(--color-paper-2)] border-[1.5px] border-[#DDD3BE] text-[13px] font-medium text-[var(--color-ink)] placeholder:text-[var(--color-muted)] shadow-[inset_0_1.5px_0_rgba(30,27,75,0.03)] motion-safe:transition-[border-color,background-color,box-shadow] duration-[var(--dur-micro)] ease-[var(--ease-out)] hover:border-[var(--color-rule-2)] focus:border-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] disabled:bg-[var(--color-paper-3)] disabled:text-[var(--color-muted)] disabled:cursor-not-allowed';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   ({ className = '', ...props }, ref) => {
-    return <input ref={ref} className={`${baseFieldClass} ${className}`} {...props} />;
+    const widthClass = /\bw-/.test(className) ? '' : 'w-full';
+    return <input ref={ref} className={`${widthClass} ${baseFieldClass} ${className}`} {...props} />;
   },
 );
 
@@ -16,7 +17,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
     return (
       <select
         ref={ref}
-        className={`h-[36px] px-3 rounded-[var(--radius-control)] bg-[var(--color-paper-2)] border border-[var(--color-rule)] text-xs text-[var(--color-ink)] transition-[border-color] duration-[var(--dur-micro)] ease-[var(--ease-out)] hover:border-[var(--color-rule-2)] focus:border-[var(--color-ink-2)] ${className}`}
+        className={`h-9 px-3.5 rounded-full bg-[var(--color-paper-2)] border-[1.5px] border-[#DDD3BE] shadow-[var(--shadow-card-sm)] text-xs font-bold text-[var(--color-ink)] motion-safe:transition-[border-color,box-shadow] duration-[var(--dur-micro)] ease-[var(--ease-out)] hover:border-[var(--color-rule-2)] focus:border-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] cursor-pointer ${className}`}
         {...props}
       >
         {children}

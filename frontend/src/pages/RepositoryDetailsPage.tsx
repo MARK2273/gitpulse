@@ -345,7 +345,7 @@ export function RepositoryDetailsPage() {
         action={
           <Link
             to="/repositories"
-            className="inline-flex items-center justify-center h-8 px-3 rounded-[var(--radius-control)] bg-[var(--color-ink)] text-[var(--color-paper-2)] text-xs font-medium"
+            className="inline-flex items-center justify-center h-9 px-4 rounded-xl bg-[var(--color-ink)] text-[#FFFFFF] text-xs font-bold shadow-[0_2px_0_var(--color-navy-lip)]"
           >
             Back to repositories
           </Link>
@@ -367,17 +367,19 @@ export function RepositoryDetailsPage() {
   return (
     <div className="space-y-8">
       {/* Header */}
-      <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-4 border-b border-[var(--color-rule)]">
-        <div className="space-y-1.5 min-w-0">
+      <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b-[1.5px] border-[var(--color-rule)]">
+        <div className="space-y-2.5 min-w-0">
           <Link
             to="/repositories"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-ink)] transition-colors"
+            className="inline-flex items-center gap-2 text-xs font-bold text-[var(--color-ink)] hover:opacity-80 transition-opacity"
           >
-            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.6} />
+            <span className="w-7 h-7 inline-flex items-center justify-center rounded-xl bg-[var(--color-paper-3)] border-[1.5px] border-[var(--color-rule-2)] shadow-[0_2px_0_var(--color-rule-2)]">
+              <ArrowLeft className="w-3.5 h-3.5" strokeWidth={2.3} />
+            </span>
             <span>Repositories</span>
           </Link>
-          <div className="flex items-center gap-2 min-w-0">
-            <h1 className="text-2xl sm:text-[26px] font-medium text-[var(--color-ink)] truncate">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <h1 className="text-2xl sm:text-[28px] font-extrabold text-[var(--color-ink)] truncate">
               {repo.fullName}
             </h1>
             <a
@@ -385,21 +387,21 @@ export function RepositoryDetailsPage() {
               target="_blank"
               rel="noreferrer"
               aria-label={`Open ${repo.fullName} on GitHub`}
-              className="text-[var(--color-muted)] hover:text-[var(--color-ink)] shrink-0"
+              className="w-7 h-7 inline-flex items-center justify-center rounded-full bg-[var(--color-paper-3)] border border-[var(--color-rule)] text-[var(--color-ink)] hover:bg-[var(--color-paper-4)] shrink-0 transition-colors"
             >
-              <ExternalLink className="w-4 h-4" strokeWidth={1.6} />
+              <ExternalLink className="w-3.5 h-3.5" strokeWidth={2} />
             </a>
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--color-muted)]">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-medium text-[var(--color-muted)]">
             <span>
               Default branch{' '}
-              <span className="font-mono-measured text-[var(--color-ink-2)]">
+              <span className="font-mono-measured font-semibold px-2 py-0.5 rounded-full bg-[var(--color-paper-3)] border border-[var(--color-rule)] text-[var(--color-ink)]">
                 {repo.defaultBranch}
               </span>
             </span>
             <span>
               Last sync{' '}
-              <span className="font-mono-measured text-[var(--color-ink-2)]">
+              <span className="font-mono-measured font-semibold text-[var(--color-ink-2)]">
                 {formatRelativeTime(repo.lastSyncedAt)}
               </span>
             </span>
@@ -425,8 +427,8 @@ export function RepositoryDetailsPage() {
           className="shrink-0"
         >
           <RefreshCw
-            className={`w-3.5 h-3.5 ${syncMutation.isPending ? 'animate-spin' : ''}`}
-            strokeWidth={1.6}
+            className={`w-4 h-4 ${syncMutation.isPending ? 'motion-safe:animate-spin' : ''}`}
+            strokeWidth={2.2}
           />
           <span>{syncMutation.isPending ? 'Syncing' : 'Sync now'}</span>
         </Button>
@@ -441,14 +443,14 @@ export function RepositoryDetailsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {/* Left Column: Checkpoint + Branch Monitoring */}
         <div className="space-y-6">
-          <Panel className="p-4 sm:p-5 space-y-4">
+          <Panel className="p-5 space-y-4">
             <SectionHeader
               title="Checkpoint baseline"
               description="All activity before the active checkpoint is ignored"
               action={
                 <div className="flex items-center gap-2">
                   <Button
-                    variant="accent"
+                    variant="ink"
                     size="sm"
                     onClick={() =>
                       repo.activeCheckpoint
@@ -457,7 +459,7 @@ export function RepositoryDetailsPage() {
                     }
                     disabled={setCheckpointMutation.isPending}
                   >
-                    <Flag className="w-3 h-3" strokeWidth={1.6} />
+                    <Flag className="w-3.5 h-3.5" strokeWidth={2} />
                     <span>
                       {setCheckpointMutation.isPending
                         ? 'Updating'
@@ -481,24 +483,26 @@ export function RepositoryDetailsPage() {
             />
 
             {repo.activeCheckpoint ? (
-              <div className="border-t border-[var(--color-rule)] pt-3 space-y-2.5">
+              <div className="border-t-[1.5px] border-[var(--color-rule)] pt-4 space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-[var(--color-ink-2)]">
+                  <span className="font-semibold text-[var(--color-ink-2)]">
                     Captured{' '}
-                    <span className="font-mono-measured text-[var(--color-ink)]">
+                    <span className="font-mono-measured font-bold text-[var(--color-ink)]">
                       {formatDateTime(repo.activeCheckpoint.createdAt)}
                     </span>
                   </span>
-                  <StatusBadge tone="ok">Active</StatusBadge>
+                  <StatusBadge tone="warn">Checkpoint active</StatusBadge>
                 </div>
-                <div className="rounded-[var(--radius-control)] bg-[var(--color-paper-3)] border border-[var(--color-rule)] divide-y divide-[var(--color-rule)]">
+                <div className="rounded-[14px] bg-[var(--color-paper-3)] border-[1.5px] border-[var(--color-rule)] divide-y divide-[var(--color-rule)]">
                   {repo.activeCheckpoint.branches.map((b) => (
                     <div
                       key={b.id}
-                      className="px-3 py-2 flex items-center justify-between text-xs font-mono-measured"
+                      className="px-3.5 py-2.5 flex items-center justify-between text-xs font-mono-measured"
                     >
-                      <span className="text-[var(--color-ink)] truncate">{b.branchName}</span>
-                      <span className="text-[var(--color-muted)] shrink-0">
+                      <span className="font-bold text-[var(--color-ink)] truncate">
+                        {b.branchName}
+                      </span>
+                      <span className="font-semibold text-[var(--color-muted)] shrink-0">
                         {b.latestCommitSha.slice(0, 12)}
                       </span>
                     </div>
@@ -512,12 +516,12 @@ export function RepositoryDetailsPage() {
             )}
 
             {checkpoints.length > 1 && (
-              <details className="pt-2 border-t border-[var(--color-rule)] text-xs">
-                <summary className="cursor-pointer font-medium text-[var(--color-ink-2)] hover:text-[var(--color-ink)] inline-flex items-center gap-1.5 select-none">
-                  <History className="w-3.5 h-3.5" strokeWidth={1.6} />
+              <details className="pt-3 border-t-[1.5px] border-[var(--color-rule)] text-xs">
+                <summary className="cursor-pointer font-bold text-[var(--color-ink)] hover:opacity-80 inline-flex items-center gap-1.5 select-none">
+                  <History className="w-3.5 h-3.5" strokeWidth={2} />
                   <span>Checkpoint history ({checkpoints.length})</span>
                 </summary>
-                <div className="mt-3 divide-y divide-[var(--color-rule)] border border-[var(--color-rule)] rounded-[var(--radius-control)] bg-[var(--color-paper)]">
+                <div className="mt-3 divide-y divide-[var(--color-rule)] border-[1.5px] border-[var(--color-rule)] rounded-[14px] bg-[var(--color-paper)]">
                   {checkpoints.map((cp) => {
                     const isRestoringThis =
                       restoreCheckpointMutation.isPending &&
@@ -525,16 +529,16 @@ export function RepositoryDetailsPage() {
                     return (
                       <div
                         key={cp.id}
-                        className="px-3 py-2.5 flex items-center justify-between gap-3"
+                        className="px-3.5 py-3 flex items-center justify-between gap-3"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono-measured text-[var(--color-ink)]">
+                            <span className="font-mono-measured font-bold text-[var(--color-ink)]">
                               {formatDateTime(cp.createdAt)}
                             </span>
                             {cp.isActive && <StatusBadge tone="ok">Active</StatusBadge>}
                           </div>
-                          <div className="text-[11px] text-[var(--color-muted)] mt-0.5">
+                          <div className="text-[11px] font-medium text-[var(--color-muted)] mt-0.5">
                             {cp.branches.length} branch(es) · {cp.branchMode}
                           </div>
                         </div>
@@ -546,8 +550,8 @@ export function RepositoryDetailsPage() {
                             onClick={() => restoreCheckpointMutation.mutate(cp.id)}
                           >
                             <RotateCcw
-                              className={`w-3 h-3 ${isRestoringThis ? 'animate-spin' : ''}`}
-                              strokeWidth={1.6}
+                              className={`w-3 h-3 ${isRestoringThis ? 'motion-safe:animate-spin' : ''}`}
+                              strokeWidth={2}
                             />
                             <span>{isRestoringThis ? 'Restoring' : 'Restore'}</span>
                           </Button>
@@ -561,13 +565,13 @@ export function RepositoryDetailsPage() {
           </Panel>
 
           {/* Branch Configuration */}
-          <Panel className="p-4 sm:p-5 space-y-4">
+          <Panel className="p-5 space-y-4">
             <SectionHeader
               title="Branch monitoring"
               description="Choose which branches to inspect during scheduled polling"
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {(
                 [
                   { value: 'DEFAULT_ONLY', label: 'Default branch' },
@@ -579,10 +583,10 @@ export function RepositoryDetailsPage() {
                   key={opt.value}
                   type="button"
                   onClick={() => setBranchMode(opt.value)}
-                  className={`h-9 px-3 rounded-[var(--radius-control)] border text-left text-xs font-medium transition-[background-color,border-color,color] duration-[var(--dur-micro)] cursor-pointer ${
+                  className={`h-10 px-3.5 rounded-xl border-[1.5px] text-left text-xs font-bold motion-safe:transition-[background-color,border-color,color,box-shadow,transform] duration-[var(--dur-micro)] cursor-pointer ${
                     branchMode === opt.value
-                      ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper-2)]'
-                      : 'border-[var(--color-rule)] bg-[var(--color-paper-2)] text-[var(--color-ink-2)] hover:bg-[var(--color-paper-3)] hover:text-[var(--color-ink)]'
+                      ? 'border-[var(--color-navy-lip)] bg-[var(--color-ink)] text-[#FFFFFF] shadow-[0_2px_0_var(--color-navy-lip)]'
+                      : 'border-[var(--color-rule)] bg-[var(--color-paper-3)] text-[var(--color-ink)] shadow-[0_2px_0_var(--color-rule-2)] hover:bg-[var(--color-paper-4)]'
                   }`}
                 >
                   {opt.label}
@@ -591,15 +595,15 @@ export function RepositoryDetailsPage() {
             </div>
 
             {branchMode === 'SPECIFIC_BRANCHES' && (
-              <div className="max-h-48 overflow-y-auto border border-[var(--color-rule)] rounded-[var(--radius-control)] divide-y divide-[var(--color-rule)] bg-[var(--color-paper)]">
+              <div className="max-h-48 overflow-y-auto border-[1.5px] border-[var(--color-rule)] rounded-[14px] divide-y divide-[var(--color-rule)] bg-[var(--color-paper)]">
                 {ghBranches.map((b) => {
                   const checked = selectedBranches.includes(b.name);
                   return (
                     <label
                       key={b.name}
-                      className="flex items-center justify-between gap-3 px-3 py-2 hover:bg-[var(--color-paper-3)] text-xs cursor-pointer"
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-[var(--color-paper-3)] text-xs cursor-pointer"
                     >
-                      <span className="font-mono-measured text-[var(--color-ink)] truncate">
+                      <span className="font-mono-measured font-semibold text-[var(--color-ink)] truncate">
                         {b.name}
                       </span>
                       <input
@@ -612,7 +616,7 @@ export function RepositoryDetailsPage() {
                             setSelectedBranches((prev) => prev.filter((n) => n !== b.name));
                           }
                         }}
-                        className="w-4 h-4 rounded accent-[var(--color-accent)] shrink-0"
+                        className="w-4 h-4 rounded accent-[var(--color-ink)] shrink-0"
                       />
                     </label>
                   );
@@ -624,6 +628,7 @@ export function RepositoryDetailsPage() {
               <Button
                 variant="primary"
                 size="sm"
+                className="h-9 px-4"
                 onClick={() => saveBranchesMutation.mutate()}
                 disabled={saveBranchesMutation.isPending}
               >
@@ -634,17 +639,17 @@ export function RepositoryDetailsPage() {
         </div>
 
         {/* Right Column: Monitored Developers */}
-        <Panel className="p-4 sm:p-5 space-y-4">
+        <Panel className="p-5 space-y-4">
           <SectionHeader
             title="Monitored developers"
             description="Only commits and pull requests authored by enabled developers are tracked"
           />
 
-          <form onSubmit={handleAddDeveloper} className="flex gap-2">
+          <form onSubmit={handleAddDeveloper} className="flex gap-2.5">
             <div className="relative flex-1">
               <Search
-                className="w-3.5 h-3.5 text-[var(--color-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                strokeWidth={1.6}
+                className="w-4 h-4 text-[var(--color-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                strokeWidth={2}
               />
               <Input
                 type="text"
@@ -655,11 +660,11 @@ export function RepositoryDetailsPage() {
                   setSearchQuery(e.target.value);
                 }}
                 placeholder="Search or enter GitHub username"
-                className="pl-9"
+                className="pl-10"
               />
             </div>
             <Button type="submit" variant="primary" size="md" disabled={addDevMutation.isPending}>
-              <Plus className="w-4 h-4" strokeWidth={1.6} />
+              <Plus className="w-4 h-4" strokeWidth={2.3} />
               <span>{addDevMutation.isPending ? 'Adding' : 'Add'}</span>
             </Button>
           </form>
@@ -667,7 +672,7 @@ export function RepositoryDetailsPage() {
           {userSearchData?.users &&
             userSearchData.users.length > 0 &&
             searchQuery.trim().length >= 2 && (
-              <div className="border border-[var(--color-rule)] rounded-[var(--radius-control)] divide-y divide-[var(--color-rule)] max-h-48 overflow-y-auto bg-[var(--color-paper)]">
+              <div className="border-[1.5px] border-[var(--color-rule)] rounded-[14px] divide-y divide-[var(--color-rule)] max-h-48 overflow-y-auto bg-[var(--color-paper)]">
                 {userSearchData.users.map((u) => {
                   const isAddingUser =
                     addDevMutation.isPending && addDevMutation.variables === u.login;
@@ -677,17 +682,17 @@ export function RepositoryDetailsPage() {
                       type="button"
                       disabled={addDevMutation.isPending}
                       onClick={() => addDevMutation.mutate(u.login)}
-                      className="w-full px-3 py-2 flex items-center justify-between hover:bg-[var(--color-paper-3)] text-left text-xs transition-colors cursor-pointer disabled:opacity-50"
+                      className="w-full px-3.5 py-2.5 flex items-center justify-between hover:bg-[var(--color-paper-3)] text-left text-xs transition-colors cursor-pointer disabled:opacity-50"
                     >
-                      <span className="flex items-center gap-2 font-medium text-[var(--color-ink)]">
+                      <span className="flex items-center gap-2.5 font-bold text-[var(--color-ink)]">
                         <img
                           src={u.avatarUrl}
                           alt={u.login}
-                          className="w-5 h-5 rounded-full border border-[var(--color-rule)]"
+                          className="w-6 h-6 rounded-full border border-[var(--color-rule)]"
                         />
                         {u.login}
                       </span>
-                      <span className="text-[var(--color-accent)] font-medium">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[var(--color-accent)] border border-[var(--color-accent-lip)] text-[var(--color-ink)] font-bold">
                         {isAddingUser ? 'Adding' : 'Add'}
                       </span>
                     </button>
@@ -703,26 +708,26 @@ export function RepositoryDetailsPage() {
           )}
 
           {repo.developers.length === 0 ? (
-            <p className="text-xs text-[var(--color-muted)] py-4 text-center border-t border-[var(--color-rule)]">
+            <p className="text-xs font-medium text-[var(--color-muted)] py-5 text-center border-t-[1.5px] border-[var(--color-rule)]">
               No developers configured yet
             </p>
           ) : (
-            <div className="divide-y divide-[var(--color-rule)] border-t border-[var(--color-rule)]">
+            <div className="divide-y divide-[var(--color-rule)] border-t-[1.5px] border-[var(--color-rule)]">
               {repo.developers.map((dev) => {
                 const isRemovingThis =
                   removeDevMutation.isPending && removeDevMutation.variables === dev.id;
                 return (
-                  <div key={dev.id} className="py-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                  <div key={dev.id} className="py-3.5 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       {dev.avatarUrl && (
                         <img
                           src={dev.avatarUrl}
                           alt={dev.githubUsername}
-                          className="w-7 h-7 rounded-full border border-[var(--color-rule)] shrink-0"
+                          className="w-8 h-8 rounded-full border-[1.5px] border-[var(--color-rule)] shrink-0"
                         />
                       )}
-                      <span className="text-[13px] font-medium text-[var(--color-ink)] truncate">
-                        {dev.githubUsername}
+                      <span className="text-[13px] font-bold text-[var(--color-ink)] truncate">
+                        @{dev.githubUsername}
                       </span>
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
@@ -737,14 +742,14 @@ export function RepositoryDetailsPage() {
                         }
                       />
                       <Button
-                        variant="ghost"
-                        size="sm"
+                        variant="secondary"
+                        size="icon"
                         disabled={isRemovingThis}
                         onClick={() => removeDevMutation.mutate(dev.id)}
                         aria-label={`Remove ${dev.githubUsername}`}
-                        className="px-2 text-[var(--color-muted)] hover:text-[var(--color-bad)] hover:bg-[var(--color-bad-soft)]"
+                        className="text-[var(--color-ink-2)] hover:text-[var(--color-bad)] hover:bg-[var(--color-bad-soft)] hover:border-[var(--color-danger)] hover:shadow-[0_2px_0_var(--color-danger)]"
                       >
-                        <Trash2 className="w-4 h-4" strokeWidth={1.6} />
+                        <Trash2 className="w-4 h-4 shrink-0" strokeWidth={2.1} />
                       </Button>
                     </div>
                   </div>
@@ -756,7 +761,7 @@ export function RepositoryDetailsPage() {
       </div>
 
       {/* Repository Activity */}
-      <section className="space-y-3">
+      <section className="space-y-4">
         <SectionHeader title={`Activity history (${activities.length})`} />
 
         {activities.length === 0 ? (
@@ -765,56 +770,60 @@ export function RepositoryDetailsPage() {
             description="New commits and pull requests by monitored developers will appear here after the next sync"
           />
         ) : (
-          <Panel className="divide-y divide-[var(--color-rule)]">
+          <Panel className="divide-y divide-[var(--color-rule)] overflow-hidden">
             {activities.map((act) => {
               const isCommit = act.type === 'COMMIT';
               return (
                 <div
                   key={act.id}
-                  className="p-4 flex items-start gap-3.5 hover:bg-[var(--color-paper)] transition-colors duration-[var(--dur-micro)]"
+                  className="p-4 sm:p-5 flex items-start gap-3.5 hover:bg-[var(--color-paper)]/65 transition-colors duration-[var(--dur-micro)]"
                 >
-                  <div className="mt-0.5 shrink-0">
+                  <div
+                    className={`w-9 h-9 rounded-xl border-[1.5px] flex items-center justify-center shrink-0 mt-0.5 ${
+                      isCommit
+                        ? 'bg-[var(--color-ok-soft)] border-[var(--color-ok-border)] text-[var(--color-ok)]'
+                        : 'bg-[var(--color-pr-soft)] border-[var(--color-pr-border)] text-[var(--color-pr)]'
+                    }`}
+                  >
                     {isCommit ? (
-                      <GitCommitHorizontal
-                        className="w-4 h-4 text-[var(--color-ok)]"
-                        strokeWidth={1.7}
-                      />
+                      <GitCommitHorizontal className="w-4 h-4" strokeWidth={2.2} />
                     ) : (
-                      <GitPullRequest
-                        className="w-4 h-4 text-[var(--color-cool)]"
-                        strokeWidth={1.7}
-                      />
+                      <GitPullRequest className="w-4 h-4" strokeWidth={2.2} />
                     )}
                   </div>
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex items-center justify-between gap-3 text-xs">
-                      <span className="font-medium text-[var(--color-accent)]">
-                        {act.developerUsername}
+                      <span className="font-bold text-[var(--color-ink)]">
+                        @{act.developerUsername}
                       </span>
-                      <span className="font-mono-measured text-[11px] text-[var(--color-muted)]">
+                      <span className="font-mono-measured font-semibold text-[11px] text-[var(--color-muted)]">
                         {formatRelativeTime(act.occurredAt)}
                       </span>
                     </div>
-                    <p className="text-[13px] font-medium text-[var(--color-ink)] break-words leading-snug">
+                    <p className="text-[13px] font-bold text-[var(--color-ink)] break-words leading-snug">
                       {act.prNumber ? (
-                        <span className="font-mono-measured text-[var(--color-cool)] mr-1.5">
+                        <span className="font-mono-measured text-[var(--color-pr-ink)] mr-1.5">
                           #{act.prNumber}
                         </span>
                       ) : null}
                       {act.title}
                     </p>
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-mono-measured px-1.5 py-0.5 rounded-[var(--radius-tag)] bg-[var(--color-paper-3)] border border-[var(--color-rule)] text-[var(--color-ink-2)]">
-                        {act.branchName}
-                      </span>
+                      {act.branchName ? (
+                        <span className="font-mono-measured font-semibold px-2 py-0.5 rounded-full bg-[var(--color-paper-3)] border border-[var(--color-rule)] text-[var(--color-ink-2)]">
+                          {act.branchName}
+                        </span>
+                      ) : (
+                        <span />
+                      )}
                       <a
                         href={act.githubUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-xs text-[var(--color-ink-2)] hover:text-[var(--color-ink)] font-medium inline-flex items-center gap-1"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--color-paper-3)] border border-[var(--color-rule)] text-[11px] font-bold text-[var(--color-ink)] hover:bg-[var(--color-paper-4)] transition-colors"
                       >
                         <span>View</span>
-                        <ExternalLink className="w-3 h-3" strokeWidth={1.6} />
+                        <ExternalLink className="w-3 h-3" strokeWidth={2} />
                       </a>
                     </div>
                   </div>

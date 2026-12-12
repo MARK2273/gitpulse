@@ -1,13 +1,16 @@
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  CalendarClock,
+  Clock,
   ExternalLink,
   Flag,
   FolderGit2,
   GitCommitHorizontal,
   GitPullRequest,
   RefreshCw,
+  Users,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { invalidateRepositoryQueries } from '../api/invalidations';
@@ -177,13 +180,14 @@ export function DashboardPage() {
   return (
     <div className="space-y-8">
       {/* Page Header */}
-      <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-4 border-b border-[var(--color-rule)]">
+      <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b-[1.5px] border-[var(--color-rule)]">
         <div>
-          <h1 className="text-2xl sm:text-[28px] font-medium text-[var(--color-ink)] leading-tight">
+          <h1 className="text-2xl sm:text-[30px] font-extrabold text-[var(--color-ink)] leading-tight">
             Dashboard
           </h1>
-          <p className="text-[13px] text-[var(--color-muted)] mt-1">
-            Monitoring commits and pull requests since active repository checkpoints
+          <p className="text-[13px] font-medium text-[var(--color-muted)] mt-1.5">
+            Tracking commits and pull requests since active{' '}
+            <span className="sticker-pill text-[11px] font-extrabold mx-0.5">checkpoints</span>
           </p>
         </div>
         <Button
@@ -193,8 +197,8 @@ export function DashboardPage() {
           disabled={syncAllMutation.isPending || repositories.length === 0}
         >
           <RefreshCw
-            className={`w-3.5 h-3.5 ${syncAllMutation.isPending ? 'motion-safe:animate-spin' : ''}`}
-            strokeWidth={1.6}
+            className={`w-4 h-4 ${syncAllMutation.isPending ? 'motion-safe:animate-spin' : ''}`}
+            strokeWidth={2.2}
           />
           <span>{syncAllMutation.isPending ? 'Syncing' : 'Sync now'}</span>
         </Button>
@@ -206,35 +210,42 @@ export function DashboardPage() {
         </NoticeBanner>
       )}
 
-      {/* Telemetry Ledger */}
+      {/* 6-Cell Telemetry Bento Ledger */}
       <section aria-label="Monitoring telemetry">
-        <div className="console-ledger grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
+        <div className="tactile-bento grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
           <TelemetryCell
             label="Active repos"
             value={statusLoading ? '—' : String(status?.activeRepositories ?? 0)}
             sub={`${status?.totalRepositories ?? 0} total`}
+            icon={<FolderGit2 className="w-3.5 h-3.5" strokeWidth={2.1} />}
+            tone="ok"
           />
           <TelemetryCell
             label="Developers"
             value={statusLoading ? '—' : String(status?.totalMonitoredDevelopers ?? 0)}
             sub="monitored"
+            icon={<Users className="w-3.5 h-3.5" strokeWidth={2.1} />}
+            tone="warn"
           />
           <TelemetryCell
             label="New commits"
             value={statusLoading ? '—' : String(status?.newCommitsCount ?? 0)}
             sub="since checkpoint"
+            icon={<GitCommitHorizontal className="w-3.5 h-3.5" strokeWidth={2.1} />}
             tone="ok"
           />
           <TelemetryCell
             label="New pull requests"
             value={statusLoading ? '—' : String(status?.newPrsCount ?? 0)}
             sub="since checkpoint"
-            tone="cool"
+            icon={<GitPullRequest className="w-3.5 h-3.5" strokeWidth={2.1} />}
+            tone="pr"
           />
           <TelemetryCell
             label="Last sync"
             value={formatRelativeTime(status?.lastSuccessfulSyncAt)}
             sub={formatDateTime(status?.lastSuccessfulSyncAt)}
+            icon={<Clock className="w-3.5 h-3.5" strokeWidth={2.1} />}
           />
           <TelemetryCell
             label="Next check"
@@ -244,18 +255,20 @@ export function DashboardPage() {
                 : 'Paused'
             }
             sub={status?.autoPollingEnabled ? 'Every 30m schedule' : 'Auto-polling off'}
+            icon={<CalendarClock className="w-3.5 h-3.5" strokeWidth={2.1} />}
+            tone="warn"
           />
         </div>
       </section>
 
       {/* Monitored Repositories */}
-      <section className="space-y-3">
+      <section className="space-y-4">
         <SectionHeader
           title="Monitored repositories"
           action={
             <Link
               to="/repositories"
-              className="text-xs font-medium text-[var(--color-ink-2)] hover:text-[var(--color-ink)] underline decoration-[var(--color-rule-2)] underline-offset-4 transition-colors"
+              className="inline-flex items-center h-8 px-3 rounded-full bg-[var(--color-paper-3)] border-[1.5px] border-[var(--color-rule-2)] shadow-[0_2px_0_var(--color-rule-2)] text-xs font-bold text-[var(--color-ink)] hover:bg-[var(--color-paper-4)] transition-colors"
             >
               Manage all
             </Link>
@@ -266,20 +279,20 @@ export function DashboardPage() {
           <SkeletonList rows={2} />
         ) : repositories.length === 0 ? (
           <EmptyState
-            icon={<FolderGit2 className="w-7 h-7" strokeWidth={1.5} />}
+            icon={<FolderGit2 className="w-6 h-6" strokeWidth={1.8} />}
             title="No repositories monitored yet"
             description="Connect your GitHub Personal Access Token in Settings and add repositories to begin tracking"
             action={
               <>
                 <Link
                   to="/settings"
-                  className="inline-flex items-center justify-center h-8 px-3 rounded-[var(--radius-control)] bg-[var(--color-paper-2)] border border-[var(--color-rule-2)] text-xs font-medium text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors"
+                  className="inline-flex items-center justify-center h-9 px-4 rounded-xl bg-[var(--color-paper-3)] border-[1.5px] border-[var(--color-rule-2)] shadow-[var(--shadow-sand)] text-xs font-bold text-[var(--color-ink)] hover:bg-[var(--color-paper-4)] transition-colors"
                 >
                   Connect GitHub
                 </Link>
                 <Link
                   to="/repositories"
-                  className="inline-flex items-center justify-center h-8 px-3 rounded-[var(--radius-control)] bg-[var(--color-ink)] text-xs font-medium text-[var(--color-paper-2)] hover:bg-[var(--color-ink-2)] transition-colors"
+                  className="inline-flex items-center justify-center h-9 px-4 rounded-xl bg-[var(--color-accent)] border-[1.5px] border-[var(--color-accent-lip)] shadow-[var(--shadow-marigold)] text-xs font-bold text-[var(--color-ink)] hover:bg-[var(--color-accent-hover)] transition-colors"
                 >
                   Add repository
                 </Link>
@@ -287,7 +300,7 @@ export function DashboardPage() {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {repositories.map((repo) => {
               const isSyncingThis =
                 (syncRepoMutation.isPending && syncRepoMutation.variables === repo.id) ||
@@ -298,84 +311,102 @@ export function DashboardPage() {
               return (
                 <div
                   key={repo.id}
-                  className="p-4 sm:p-5 rounded-[var(--radius-panel)] bg-[var(--color-paper-2)] border border-[var(--color-rule)] flex flex-col justify-between gap-4"
+                  className="relative overflow-hidden p-5 rounded-[var(--radius-panel)] bg-[var(--color-paper-2)] border-[1.5px] border-[var(--color-rule)] shadow-[var(--shadow-card)] flex flex-col justify-between gap-4"
                 >
-                  <div className="space-y-3">
+                  {/* Colored status stripe */}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute left-0 top-3 bottom-3 w-[3.5px] rounded-r-full ${
+                      repo.isMonitoringEnabled
+                        ? 'bg-[var(--color-cool-bright)]'
+                        : 'bg-[var(--color-accent)]'
+                    }`}
+                  />
+
+                  <div className="space-y-3.5 pl-1.5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <Link
                           to={`/repositories/${repo.id}`}
-                          className="text-[15px] font-medium text-[var(--color-ink)] hover:underline decoration-[var(--color-rule-2)] underline-offset-4 truncate block"
+                          className="text-base font-extrabold text-[var(--color-ink)] hover:underline decoration-[var(--color-accent)] decoration-2 underline-offset-4 truncate block"
                         >
                           {repo.name}
                         </Link>
-                        <p className="text-xs text-[var(--color-muted)] truncate mt-0.5">
+                        <p className="text-xs font-semibold text-[var(--color-muted)] truncate mt-0.5">
                           {repo.owner}
                         </p>
                       </div>
-                      <StatusBadge tone={repo.isMonitoringEnabled ? 'ok' : 'neutral'}>
+                      <StatusBadge tone={repo.isMonitoringEnabled ? 'ok' : 'warn'}>
                         {repo.isMonitoringEnabled ? 'Active' : 'Paused'}
                       </StatusBadge>
                     </div>
 
-                    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 py-2.5 border-y border-[var(--color-rule)] text-xs">
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 p-3.5 rounded-[14px] bg-[var(--color-paper-3)] border border-[var(--color-rule)] text-xs">
                       <div>
-                        <dt className="text-[11px] text-[var(--color-muted)]">Checkpoint</dt>
-                        <dd className="font-mono-measured text-[var(--color-ink)] mt-0.5 truncate">
+                        <dt className="text-[11px] font-semibold text-[var(--color-muted)]">
+                          Checkpoint
+                        </dt>
+                        <dd className="font-mono-measured font-semibold text-[var(--color-ink)] mt-0.5 truncate">
                           {repo.activeCheckpoint
                             ? formatRelativeTime(repo.activeCheckpoint.createdAt)
                             : 'Not set'}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-[11px] text-[var(--color-muted)]">Last sync</dt>
-                        <dd className="font-mono-measured text-[var(--color-ink)] mt-0.5 truncate">
+                        <dt className="text-[11px] font-semibold text-[var(--color-muted)]">
+                          Last sync
+                        </dt>
+                        <dd className="font-mono-measured font-semibold text-[var(--color-ink)] mt-0.5 truncate">
                           {formatRelativeTime(repo.lastSyncedAt)}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-[11px] text-[var(--color-muted)]">Developers</dt>
-                        <dd className="font-mono-measured text-[var(--color-ink-2)] mt-0.5">
+                        <dt className="text-[11px] font-semibold text-[var(--color-muted)]">
+                          Developers
+                        </dt>
+                        <dd className="font-mono-measured font-semibold text-[var(--color-ink-2)] mt-0.5">
                           {repo.developers.filter((d) => d.isEnabled).length} active
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-[11px] text-[var(--color-muted)]">Detected</dt>
-                        <dd className="font-mono-measured text-[var(--color-ink-2)] mt-0.5">
+                        <dt className="text-[11px] font-semibold text-[var(--color-muted)]">
+                          Detected
+                        </dt>
+                        <dd className="font-mono-measured font-semibold text-[var(--color-ink-2)] mt-0.5">
                           {repo.stats.newCommitsCount} commits, {repo.stats.newPrsCount} PRs
                         </dd>
                       </div>
                     </dl>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 pl-1.5">
                     <Link
                       to={`/repositories/${repo.id}`}
-                      className="flex-1 inline-flex items-center justify-center h-8 px-3 rounded-[var(--radius-control)] bg-[var(--color-paper-3)] hover:bg-[var(--color-rule)] text-xs font-medium text-[var(--color-ink)] transition-colors"
+                      className="flex-1 inline-flex items-center justify-center h-9 px-3 rounded-[var(--radius-control)] bg-[var(--color-paper-3)] border-[1.5px] border-[var(--color-rule-2)] shadow-[var(--shadow-sand)] hover:bg-[var(--color-paper-4)] active:translate-y-[1px] active:shadow-[0_1px_0_var(--color-rule-2)] text-xs font-bold text-[var(--color-ink)] transition-all"
                     >
                       Details
                     </Link>
                     <Button
-                      variant="primary"
+                      variant="ink"
                       size="sm"
+                      className="h-9 px-3.5"
                       onClick={() => handleSetCheckpointClick(repo)}
                       disabled={isCheckpointingThis}
                     >
-                      <Flag className="w-3 h-3" strokeWidth={1.6} />
+                      <Flag className="w-3.5 h-3.5" strokeWidth={2} />
                       <span>{isCheckpointingThis ? 'Updating' : 'Checkpoint'}</span>
                     </Button>
                     <Button
                       variant="secondary"
-                      size="sm"
+                      size="icon"
                       onClick={() => syncRepoMutation.mutate(repo.id)}
                       disabled={isSyncingThis}
                       title="Sync repository now"
                       aria-label={`Sync ${repo.name}`}
-                      className="px-2.5"
                     >
                       <RefreshCw
-                        className={`w-3.5 h-3.5 ${isSyncingThis ? 'animate-spin' : ''}`}
-                        strokeWidth={1.6}
+                        className={`w-4 h-4 shrink-0 ${isSyncingThis ? 'motion-safe:animate-spin' : ''}`}
+                        strokeWidth={2.2}
                       />
                     </Button>
                   </div>
@@ -387,29 +418,29 @@ export function DashboardPage() {
       </section>
 
       {/* Recent Activity Audit Trail */}
-      <section className="space-y-3">
+      <section className="space-y-4">
         <SectionHeader
           title="Activity trail"
           description="Qualifying commits and pull requests detected after active checkpoints"
           action={
             activitiesFetching && !activitiesLoading ? (
-              <span className="text-xs text-[var(--color-muted)] font-mono-measured">
+              <span className="text-xs font-bold text-[var(--color-muted)] font-mono-measured">
                 Updating
               </span>
             ) : undefined
           }
         />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex bg-[var(--color-paper-3)] border border-[var(--color-rule)] rounded-[var(--radius-control)] p-0.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex bg-[var(--color-paper-3)] border-[1.5px] border-[var(--color-rule)] rounded-full p-1 gap-0.5">
             {(['ALL', 'COMMIT', 'PR'] as const).map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => setActivityType(t)}
-                className={`h-8 px-3 rounded-[var(--radius-tag)] text-xs font-medium transition-[background-color,color] duration-[var(--dur-micro)] cursor-pointer ${
+                className={`h-8 px-3.5 rounded-full text-xs font-bold motion-safe:transition-[background-color,color,box-shadow] duration-[var(--dur-micro)] cursor-pointer ${
                   activityType === t
-                    ? 'bg-[var(--color-paper-2)] text-[var(--color-ink)] shadow-[var(--shadow-subtle)]'
+                    ? 'bg-[var(--color-paper-2)] text-[var(--color-ink)] border border-[var(--color-rule)] shadow-[0_2px_0_var(--color-rule)]'
                     : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
                 }`}
               >
@@ -449,7 +480,7 @@ export function DashboardPage() {
             value={fromDate}
             onChange={(e) => setFromDate(e.target.value)}
             aria-label="Filter from date"
-            className="w-auto h-9 text-xs"
+            className="w-auto h-9 min-h-9 rounded-full text-xs font-semibold shadow-[var(--shadow-card-sm)] shrink-0"
           />
         </div>
 
@@ -461,25 +492,25 @@ export function DashboardPage() {
             description="Commits and pull requests from monitored developers after the active checkpoint will appear here"
           />
         ) : (
-          <Panel className="divide-y divide-[var(--color-rule)]">
+          <Panel className="divide-y divide-[var(--color-rule)] overflow-hidden">
             {activities.map((act) => {
               const isCommit = act.type === 'COMMIT';
               return (
                 <div
                   key={act.id}
-                  className="p-4 flex items-start gap-3.5 hover:bg-[var(--color-paper)] transition-colors duration-[var(--dur-micro)]"
+                  className="p-4 sm:p-5 flex items-start gap-3.5 hover:bg-[var(--color-paper)]/65 transition-colors duration-[var(--dur-micro)]"
                 >
-                  <div className="mt-0.5 shrink-0">
+                  <div
+                    className={`w-9 h-9 rounded-xl border-[1.5px] flex items-center justify-center shrink-0 mt-0.5 ${
+                      isCommit
+                        ? 'bg-[var(--color-ok-soft)] border-[var(--color-ok-border)] text-[var(--color-ok)]'
+                        : 'bg-[var(--color-pr-soft)] border-[var(--color-pr-border)] text-[var(--color-pr)]'
+                    }`}
+                  >
                     {isCommit ? (
-                      <GitCommitHorizontal
-                        className="w-4 h-4 text-[var(--color-ok)]"
-                        strokeWidth={1.7}
-                      />
+                      <GitCommitHorizontal className="w-4 h-4" strokeWidth={2.2} />
                     ) : (
-                      <GitPullRequest
-                        className="w-4 h-4 text-[var(--color-cool)]"
-                        strokeWidth={1.7}
-                      />
+                      <GitPullRequest className="w-4 h-4" strokeWidth={2.2} />
                     )}
                   </div>
 
@@ -490,24 +521,24 @@ export function DashboardPage() {
                           <img
                             src={act.developerAvatarUrl}
                             alt={act.developerUsername}
-                            className="w-4 h-4 rounded-full border border-[var(--color-rule)] shrink-0"
+                            className="w-5 h-5 rounded-full border border-[var(--color-rule)] shrink-0"
                           />
                         )}
-                        <span className="text-xs font-medium text-[var(--color-accent)] truncate">
-                          {act.developerUsername}
+                        <span className="text-xs font-bold text-[var(--color-ink)] truncate">
+                          @{act.developerUsername}
                         </span>
-                        <span className="text-xs text-[var(--color-muted)] truncate">
-                          {act.repositoryName}
+                        <span className="text-xs font-semibold text-[var(--color-muted)] truncate">
+                          in {act.repositoryName}
                         </span>
                       </div>
-                      <span className="font-mono-measured text-[11px] text-[var(--color-muted)] shrink-0">
+                      <span className="font-mono-measured text-[11px] font-semibold text-[var(--color-muted)] shrink-0">
                         {formatRelativeTime(act.occurredAt)}
                       </span>
                     </div>
 
-                    <p className="text-[13px] font-medium text-[var(--color-ink)] leading-snug break-words">
+                    <p className="text-[13px] font-bold text-[var(--color-ink)] leading-snug break-words">
                       {act.prNumber ? (
-                        <span className="font-mono-measured text-[var(--color-cool)] mr-1.5">
+                        <span className="font-mono-measured text-[var(--color-pr-ink)] mr-1.5">
                           #{act.prNumber}
                         </span>
                       ) : null}
@@ -517,12 +548,12 @@ export function DashboardPage() {
                     <div className="flex items-center justify-between gap-3 pt-0.5">
                       <div className="flex items-center gap-2 min-w-0">
                         {act.branchName && (
-                          <span className="font-mono-measured px-1.5 py-0.5 rounded-[var(--radius-tag)] bg-[var(--color-paper-3)] border border-[var(--color-rule)] text-[11px] text-[var(--color-ink-2)] truncate max-w-[220px]">
+                          <span className="font-mono-measured font-semibold px-2 py-0.5 rounded-full bg-[var(--color-paper-3)] border border-[var(--color-rule)] text-[11px] text-[var(--color-ink-2)] truncate max-w-[220px]">
                             {act.branchName}
                           </span>
                         )}
                         {act.commitSha && (
-                          <span className="font-mono-measured text-[11px] text-[var(--color-muted)]">
+                          <span className="font-mono-measured text-[11px] font-medium text-[var(--color-muted)]">
                             {act.commitSha.slice(0, 7)}
                           </span>
                         )}
@@ -531,10 +562,10 @@ export function DashboardPage() {
                         href={act.githubUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-ink-2)] hover:text-[var(--color-ink)] shrink-0"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--color-paper-3)] border border-[var(--color-rule)] text-[11px] font-bold text-[var(--color-ink)] hover:bg-[var(--color-paper-4)] shrink-0 transition-colors"
                       >
                         <span>GitHub</span>
-                        <ExternalLink className="w-3 h-3" strokeWidth={1.6} />
+                        <ExternalLink className="w-3 h-3" strokeWidth={2} />
                       </a>
                     </div>
                   </div>
@@ -562,29 +593,39 @@ function TelemetryCell({
   label,
   value,
   sub,
+  icon,
   tone = 'default',
 }: {
   label: string;
   value: string;
   sub: string;
-  tone?: 'default' | 'ok' | 'cool';
+  icon: ReactNode;
+  tone?: 'default' | 'ok' | 'warn' | 'pr';
 }) {
-  const valueColor =
+  const badgeStyle =
     tone === 'ok'
-      ? 'text-[var(--color-ok)]'
-      : tone === 'cool'
-        ? 'text-[var(--color-cool)]'
-        : 'text-[var(--color-ink)]';
+      ? 'bg-[var(--color-ok-soft)] text-[var(--color-ok)] border-[var(--color-ok-border)]'
+      : tone === 'pr'
+        ? 'bg-[var(--color-pr-soft)] text-[var(--color-pr)] border-[var(--color-pr-border)]'
+        : tone === 'warn'
+          ? 'bg-[var(--color-warn-soft)] text-[var(--color-warn)] border-[var(--color-warn-border)]'
+          : 'bg-[var(--color-paper-3)] text-[var(--color-ink-2)] border-[var(--color-rule)]';
 
   return (
-    <div className="p-3.5 sm:p-4 flex flex-col justify-between gap-2">
-      <span className="text-xs text-[var(--color-muted)]">{label}</span>
-      <span
-        className={`font-mono-measured text-xl sm:text-2xl font-normal tracking-tight leading-none truncate ${valueColor}`}
-      >
+    <div className="p-4 flex flex-col justify-between gap-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-bold text-[var(--color-muted)]">{label}</span>
+        <span
+          aria-hidden="true"
+          className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 ${badgeStyle}`}
+        >
+          {icon}
+        </span>
+      </div>
+      <span className="font-mono-measured text-xl sm:text-[22px] font-extrabold tracking-tight leading-none text-[var(--color-ink)] truncate">
         {value}
       </span>
-      <span className="text-[11px] text-[var(--color-muted)] truncate">{sub}</span>
+      <span className="text-[11px] font-semibold text-[var(--color-muted)] truncate">{sub}</span>
     </div>
   );
 }

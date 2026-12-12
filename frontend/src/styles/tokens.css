@@ -1,62 +1,87 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: console (paper) · dealt: 2/3, seed github-commit-pull-request-5efd·d167cf3d·2026-12-06·r0 · v2.0.0 */
-/* Critique: Warm stone instrument ground with 1px hairline panels, Host Grotesk for reading, Atkinson Hyperlegible Mono for measured telemetry, amber for operator actions and cool blue for instruments. */
+/* GitPulse Design System: Tactile Cream & Navy */
 
 :root {
   /* Surfaces */
-  --color-paper: oklch(98% 0.006 85);
-  --color-paper-2: oklch(99.5% 0.003 85);
-  --color-paper-3: oklch(94.8% 0.007 85);
+  --color-paper: #F8F4EC;
+  --color-paper-2: #FFFFFF;
+  --color-paper-3: #EFE8D8;
+  --color-paper-4: #E6DEC8;
 
   /* Ink */
-  --color-ink: oklch(19% 0.010 60);
-  --color-ink-2: oklch(34% 0.010 60);
-  --color-muted: oklch(50% 0.010 60);
+  --color-ink: #1E1B4B;
+  --color-ink-2: #3A3666;
+  --color-muted: #64617A;
 
-  /* Hairlines */
-  --color-rule: oklch(88.5% 0.008 85);
-  --color-rule-2: oklch(78% 0.010 85);
+  /* Borders & Lips */
+  --color-rule: #E2D9C5;
+  --color-rule-2: #D8CEB8;
+  --color-accent-lip: #D97706;
+  --color-navy-lip: #0F0D29;
 
-  /* Accent: Operator / Person (Amber) */
-  --color-accent: oklch(54% 0.14 70);
-  --color-accent-hover: oklch(48% 0.14 70);
-  --color-accent-ink: oklch(99% 0.004 85);
-  --color-accent-soft: oklch(93.5% 0.038 75);
-  --color-focus: oklch(54% 0.14 70);
+  /* Accent: Marigold Sticker & CTA */
+  --color-accent: #FBBF24;
+  --color-accent-hover: #F59E0B;
+  --color-accent-ink: #1E1B4B;
+  --color-accent-soft: #FEF3C7;
+  --color-focus: #1E1B4B;
 
-  /* Instrument: Telemetry / PRs (Cool Blue) */
-  --color-cool: oklch(49% 0.13 245);
-  --color-cool-soft: oklch(93.5% 0.028 245);
+  /* Semantic: Leaf Green (Success / Active / Commits) */
+  --color-cool: #65A30D;
+  --color-cool-bright: #78B833;
+  --color-cool-soft: #ECFCCB;
+  --color-ok: #15803D;
+  --color-ok-soft: #DCFCE7;
+  --color-ok-border: #86EFAC;
 
-  /* Semantic Status */
-  --color-ok: oklch(46% 0.13 150);
-  --color-ok-soft: oklch(94% 0.032 150);
-  --color-warn: oklch(54% 0.14 70);
-  --color-warn-soft: oklch(94% 0.035 75);
-  --color-bad: oklch(50% 0.17 25);
-  --color-bad-soft: oklch(94% 0.032 25);
+  /* Semantic: Sky Cobalt (Pull Requests / Info) */
+  --color-pr: #3B82F6;
+  --color-pr-ink: #1D4ED8;
+  --color-pr-soft: #DBEAFE;
+  --color-pr-border: #93C5FD;
+  --color-lavender-soft: #EDE9FE;
+
+  /* Semantic: Warning (Checkpoint / Amber) */
+  --color-warn: #B45309;
+  --color-warn-soft: #FEF3C7;
+  --color-warn-border: #FCD34D;
+
+  /* Semantic: Coral Red (Error / Closed / Delete) */
+  --color-bad: #B91C1C;
+  --color-danger: #F87171;
+  --color-bad-soft: #FEE2E2;
+  --color-bad-border: #FCA5A5;
+
+  /* Mint Banner Accent */
+  --color-mint-tint: #DCFCE7;
 
   /* Typography */
-  --font-display: "Host Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-body: var(--font-display);
-  --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --tracking-display: -0.025em;
-  --display-weight: 500;
+  --tracking-display: -0.02em;
+  --display-weight: 800;
 
   /* Geometry */
-  --radius-panel: 10px;
-  --radius-control: 6px;
-  --radius-tag: 4px;
+  --radius-panel: 20px;
+  --radius-row: 14px;
+  --radius-control: 12px;
+  --radius-tag: 8px;
   --radius-pill: 9999px;
-  --rule-hair: 1px;
+  --rule-hair: 1.5px;
 
-  /* Depth (restrained light-mode hairlines) */
-  --shadow-subtle: 0 1px 2px oklch(19% 0.010 60 / 0.04);
-  --shadow-float: 0 10px 28px -8px oklch(19% 0.010 60 / 0.12), 0 2px 6px -2px oklch(19% 0.010 60 / 0.05);
+  /* Tactile Crisp Lips (no blurry drop shadows) */
+  --shadow-card: 0 3px 0 #E2D9C5;
+  --shadow-card-sm: 0 2px 0 #E2D9C5;
+  --shadow-sand: 0 2px 0 #D8CEB8;
+  --shadow-marigold: 0 3px 0 #D97706;
+  --shadow-navy: 0 3px 0 #0F0D29;
+  --shadow-subtle: 0 2px 0 #E2D9C5;
+  --shadow-float: 0 8px 0 -1px rgba(30, 27, 75, 0.08), 0 12px 24px -6px rgba(30, 27, 75, 0.14);
 
   /* Motion */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-micro: 140ms;
+  --dur-micro: 130ms;
   --dur-short: 200ms;
   --dur-medium: 320ms;
 }
