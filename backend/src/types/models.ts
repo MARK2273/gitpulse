@@ -131,8 +131,8 @@ export interface PushSubscriptionRecord {
 export interface NotificationRecord {
   id: string;
   userId: string;
-  activityId: string;
-  repositoryId: string;
+  activityId: string | null;
+  repositoryId: string | null;
   repositoryName: string;
   developerUsername: string;
   activityType: ActivityType;

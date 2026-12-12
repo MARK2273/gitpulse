@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ExternalLink,
   Flag,
@@ -10,14 +10,23 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
+import { invalidateRepositoryQueries } from '../api/invalidations';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Button } from '../components/ui/Button';
-import { EmptyState, SkeletonList } from '../components/ui/Feedback';
+import { EmptyState, NoticeBanner, SkeletonList } from '../components/ui/Feedback';
 import { Input, Select } from '../components/ui/Input';
 import { Panel, SectionHeader } from '../components/ui/Panel';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { Activity, MonitoringStatus, Repository } from '../types';
 import { formatDateTime, formatRelativeTime, useTimeTick } from '../utils/time';
+
+interface SyncResultItem {
+  repositoryId: string;
+  repositoryFullName: string;
+  status: 'SUCCESS' | 'SKIPPED' | 'FAILED';
+  activitiesFound: number;
+  errorMessage?: string;
+}
 
 export function DashboardPage() {
   useTimeTick(15000);
@@ -27,6 +36,10 @@ export function DashboardPage() {
   const [devFilter, setDevFilter] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [checkpointTarget, setCheckpointTarget] = useState<Repository | null>(null);
+  const [feedback, setFeedback] = useState<{
+    tone: 'ok' | 'warn' | 'error';
+    message: string;
+  } | null>(null);
 
   const { data: statusData, isLoading: statusLoading } = useQuery({
     queryKey: ['monitoring', 'status'],
@@ -44,34 +57,83 @@ export function DashboardPage() {
   if (devFilter) params.set('developer', devFilter);
   if (fromDate) params.set('from', new Date(fromDate).toISOString());
 
-  const { data: activitiesData, isLoading: activitiesLoading } = useQuery({
+  const {
+    data: activitiesData,
+    isLoading: activitiesLoading,
+    isFetching: activitiesFetching,
+  } = useQuery({
     queryKey: ['activities', activityType, repoFilter, devFilter, fromDate],
     queryFn: () => apiRequest<{ activities: Activity[] }>(`/activities?${params.toString()}`),
+    placeholderData: keepPreviousData,
   });
 
   const syncAllMutation = useMutation({
-    mutationFn: () => apiRequest('/monitoring/sync-all', { method: 'POST' }),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
-        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
-        queryClient.invalidateQueries({ queryKey: ['repository'] }),
-        queryClient.invalidateQueries({ queryKey: ['activities'] }),
-        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
-      ]);
+    mutationFn: () =>
+      apiRequest<{ results: SyncResultItem[] }>('/monitoring/sync-all', { method: 'POST' }),
+    onSuccess: async (data) => {
+      await invalidateRepositoryQueries(queryClient);
+      const results = data.results ?? [];
+      if (results.length === 0) {
+        setFeedback({ tone: 'warn', message: 'No enabled repositories to sync' });
+        return;
+      }
+      const failed = results.filter((r) => r.status === 'FAILED');
+      const skipped = results.filter((r) => r.status === 'SKIPPED');
+      const totalNew = results.reduce((sum, r) => sum + r.activitiesFound, 0);
+
+      if (failed.length > 0) {
+        setFeedback({
+          tone: 'error',
+          message: `Sync failed for ${failed[0].repositoryFullName}: ${failed[0].errorMessage ?? 'Unknown error'}`,
+        });
+      } else if (skipped.length === results.length) {
+        setFeedback({
+          tone: 'warn',
+          message: skipped[0].errorMessage ?? 'All repositories were skipped',
+        });
+      } else {
+        setFeedback({
+          tone: 'ok',
+          message: `Synced ${results.length} repository(s): ${totalNew} new activity item(s) found`,
+        });
+      }
+    },
+    onError: (err) => {
+      setFeedback({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to sync repositories',
+      });
     },
   });
 
   const syncRepoMutation = useMutation({
-    mutationFn: (repoId: string) => apiRequest(`/repositories/${repoId}/sync`, { method: 'POST' }),
-    onSuccess: async (_data, repoId) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
-        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
-        queryClient.invalidateQueries({ queryKey: ['repository', repoId] }),
-        queryClient.invalidateQueries({ queryKey: ['activities'] }),
-        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
-      ]);
+    mutationFn: (repoId: string) =>
+      apiRequest<{ result: SyncResultItem }>(`/repositories/${repoId}/sync`, { method: 'POST' }),
+    onSuccess: async (data, repoId) => {
+      await invalidateRepositoryQueries(queryClient, repoId);
+      const result = data.result;
+      if (result.status === 'FAILED') {
+        setFeedback({
+          tone: 'error',
+          message: `${result.repositoryFullName}: ${result.errorMessage ?? 'Sync failed'}`,
+        });
+      } else if (result.status === 'SKIPPED') {
+        setFeedback({
+          tone: 'warn',
+          message: `${result.repositoryFullName}: ${result.errorMessage ?? 'Skipped'}`,
+        });
+      } else {
+        setFeedback({
+          tone: 'ok',
+          message: `Synced ${result.repositoryFullName}: ${result.activitiesFound} new activity item(s)`,
+        });
+      }
+    },
+    onError: (err) => {
+      setFeedback({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to sync repository',
+      });
     },
   });
 
@@ -79,13 +141,20 @@ export function DashboardPage() {
     mutationFn: (repoId: string) =>
       apiRequest(`/repositories/${repoId}/checkpoint`, { method: 'POST' }),
     onSuccess: async (_data, repoId) => {
+      const repoName = repositories.find((r) => r.id === repoId)?.name ?? 'repository';
       setCheckpointTarget(null);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
-        queryClient.invalidateQueries({ queryKey: ['repository', repoId] }),
-        queryClient.invalidateQueries({ queryKey: ['activities'] }),
-        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
-      ]);
+      await invalidateRepositoryQueries(queryClient, repoId);
+      setFeedback({
+        tone: 'ok',
+        message: `Checkpoint updated for ${repoName}`,
+      });
+    },
+    onError: (err) => {
+      setCheckpointTarget(null);
+      setFeedback({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to set checkpoint',
+      });
     },
   });
 
@@ -124,12 +193,18 @@ export function DashboardPage() {
           disabled={syncAllMutation.isPending || repositories.length === 0}
         >
           <RefreshCw
-            className={`w-3.5 h-3.5 ${syncAllMutation.isPending ? 'animate-spin' : ''}`}
+            className={`w-3.5 h-3.5 ${syncAllMutation.isPending ? 'motion-safe:animate-spin' : ''}`}
             strokeWidth={1.6}
           />
           <span>{syncAllMutation.isPending ? 'Syncing' : 'Sync now'}</span>
         </Button>
       </header>
+
+      {feedback && (
+        <NoticeBanner tone={feedback.tone} onDismiss={() => setFeedback(null)}>
+          {feedback.message}
+        </NoticeBanner>
+      )}
 
       {/* Telemetry Ledger */}
       <section aria-label="Monitoring telemetry">
@@ -215,7 +290,11 @@ export function DashboardPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {repositories.map((repo) => {
               const isSyncingThis =
-                syncRepoMutation.isPending && syncRepoMutation.variables === repo.id;
+                (syncRepoMutation.isPending && syncRepoMutation.variables === repo.id) ||
+                (syncAllMutation.isPending && repo.isMonitoringEnabled);
+              const isCheckpointingThis =
+                checkpointMutation.isPending && checkpointMutation.variables === repo.id;
+
               return (
                 <div
                   key={repo.id}
@@ -280,16 +359,16 @@ export function DashboardPage() {
                       variant="primary"
                       size="sm"
                       onClick={() => handleSetCheckpointClick(repo)}
-                      disabled={checkpointMutation.isPending}
+                      disabled={isCheckpointingThis}
                     >
                       <Flag className="w-3 h-3" strokeWidth={1.6} />
-                      <span>Checkpoint</span>
+                      <span>{isCheckpointingThis ? 'Updating' : 'Checkpoint'}</span>
                     </Button>
                     <Button
                       variant="secondary"
                       size="sm"
                       onClick={() => syncRepoMutation.mutate(repo.id)}
-                      disabled={syncRepoMutation.isPending}
+                      disabled={isSyncingThis}
                       title="Sync repository now"
                       aria-label={`Sync ${repo.name}`}
                       className="px-2.5"
@@ -312,6 +391,13 @@ export function DashboardPage() {
         <SectionHeader
           title="Activity trail"
           description="Qualifying commits and pull requests detected after active checkpoints"
+          action={
+            activitiesFetching && !activitiesLoading ? (
+              <span className="text-xs text-[var(--color-muted)] font-mono-measured">
+                Updating
+              </span>
+            ) : undefined
+          }
         />
 
         <div className="flex flex-wrap items-center gap-2">

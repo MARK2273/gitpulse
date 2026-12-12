@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
   Check,
@@ -10,6 +10,7 @@ import {
   Send,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
+import { invalidateNotificationQueries } from '../api/invalidations';
 import { Button } from '../components/ui/Button';
 import { EmptyState, NoticeBanner, SkeletonList } from '../components/ui/Feedback';
 import { Panel } from '../components/ui/Panel';
@@ -18,32 +19,112 @@ import { formatRelativeTime, useTimeTick } from '../utils/time';
 
 type NotifFilter = 'ALL' | 'UNREAD' | 'READ' | 'COMMIT' | 'PR';
 
+interface NotificationsResponse {
+  notifications: NotificationItem[];
+  unreadCount: number;
+}
+
 export function NotificationsPage() {
   useTimeTick(15000);
   const [filter, setFilter] = useState<NotifFilter>('ALL');
-  const [testStatus, setTestStatus] = useState<string | null>(null);
+  const [banner, setBanner] = useState<{ tone: 'ok' | 'error'; message: string } | null>(null);
   const queryClient = useQueryClient();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching } = useQuery({
     queryKey: ['notifications', filter],
-    queryFn: () =>
-      apiRequest<{ notifications: NotificationItem[]; unreadCount: number }>(
-        `/notifications?filter=${filter}`,
-      ),
+    queryFn: () => apiRequest<NotificationsResponse>(`/notifications?filter=${filter}`),
+    placeholderData: keepPreviousData,
   });
 
+  const notifMutationKey = ['notifications-read-mutation'] as const;
+
   const markReadMutation = useMutation({
+    mutationKey: notifMutationKey,
+    scope: { id: 'notifications-read' },
     mutationFn: (id: string) =>
       apiRequest(`/notifications/${id}/read`, { method: 'PATCH' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: ['notifications'] });
+      const previousQueries = queryClient.getQueriesData<NotificationsResponse>({
+        queryKey: ['notifications'],
+      });
+
+      for (const [key, cached] of previousQueries) {
+        if (!cached) continue;
+        const queryFilter = Array.isArray(key) ? (key[1] as NotifFilter | undefined) : undefined;
+        const wasUnread = cached.notifications.some((n) => n.id === id && !n.isRead);
+        const nextUnreadCount = Math.max(0, cached.unreadCount - (wasUnread ? 1 : 0));
+
+        const updatedList =
+          queryFilter === 'UNREAD'
+            ? cached.notifications.filter((n) => n.id !== id)
+            : cached.notifications.map((n) => (n.id === id ? { ...n, isRead: true } : n));
+
+        queryClient.setQueryData<NotificationsResponse>(key, {
+          notifications: updatedList,
+          unreadCount: nextUnreadCount,
+        });
+      }
+
+      return { previousQueries };
+    },
+    onError: (err, _id, ctx) => {
+      if (ctx?.previousQueries) {
+        for (const [key, cached] of ctx.previousQueries) {
+          queryClient.setQueryData(key, cached);
+        }
+      }
+      setBanner({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to mark notification read',
+      });
+    },
+    onSettled: async () => {
+      if (queryClient.isMutating({ mutationKey: notifMutationKey }) === 1) {
+        await invalidateNotificationQueries(queryClient);
+      }
     },
   });
 
   const markAllReadMutation = useMutation({
+    mutationKey: notifMutationKey,
+    scope: { id: 'notifications-read' },
     mutationFn: () => apiRequest('/notifications/read-all', { method: 'PATCH' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['notifications'] });
+      const previousQueries = queryClient.getQueriesData<NotificationsResponse>({
+        queryKey: ['notifications'],
+      });
+
+      for (const [key, cached] of previousQueries) {
+        if (!cached) continue;
+        const queryFilter = Array.isArray(key) ? (key[1] as NotifFilter | undefined) : undefined;
+        queryClient.setQueryData<NotificationsResponse>(key, {
+          notifications:
+            queryFilter === 'UNREAD'
+              ? []
+              : cached.notifications.map((n) => ({ ...n, isRead: true })),
+          unreadCount: 0,
+        });
+      }
+
+      return { previousQueries };
+    },
+    onError: (err, _vars, ctx) => {
+      if (ctx?.previousQueries) {
+        for (const [key, cached] of ctx.previousQueries) {
+          queryClient.setQueryData(key, cached);
+        }
+      }
+      setBanner({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to mark all notifications read',
+      });
+    },
+    onSettled: async () => {
+      if (queryClient.isMutating({ mutationKey: notifMutationKey }) === 1) {
+        await invalidateNotificationQueries(queryClient);
+      }
     },
   });
 
@@ -52,14 +133,17 @@ export function NotificationsPage() {
       apiRequest<{ success: boolean; message: string }>('/notifications/test', {
         method: 'POST',
       }),
-    onSuccess: (res) => {
-      setTestStatus(res.message);
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      setTimeout(() => setTestStatus(null), 6000);
+    onSuccess: async (res) => {
+      await invalidateNotificationQueries(queryClient);
+      setBanner({ tone: 'ok', message: res.message });
+      setTimeout(() => setBanner(null), 6000);
     },
     onError: (err) => {
-      setTestStatus(err instanceof Error ? err.message : 'Failed to send test push');
-      setTimeout(() => setTestStatus(null), 6000);
+      setBanner({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to send test push',
+      });
+      setTimeout(() => setBanner(null), 6000);
     },
   });
 
@@ -95,42 +179,48 @@ export function NotificationsPage() {
               disabled={markAllReadMutation.isPending}
             >
               <CheckCheck className="w-3.5 h-3.5" strokeWidth={1.6} />
-              <span>Mark all read</span>
+              <span>{markAllReadMutation.isPending ? 'Marking' : 'Mark all read'}</span>
             </Button>
           )}
         </div>
       </header>
 
-      {testStatus && (
-        <NoticeBanner tone="ok" onDismiss={() => setTestStatus(null)}>
-          {testStatus}
+      {banner && (
+        <NoticeBanner tone={banner.tone} onDismiss={() => setBanner(null)}>
+          {banner.message}
         </NoticeBanner>
       )}
 
       {/* Segmented Filters */}
-      <div className="inline-flex flex-wrap bg-[var(--color-paper-3)] border border-[var(--color-rule)] rounded-[var(--radius-control)] p-0.5 gap-0.5">
-        {(
-          [
-            { id: 'ALL', label: 'All' },
-            { id: 'UNREAD', label: 'Unread' },
-            { id: 'READ', label: 'Read' },
-            { id: 'COMMIT', label: 'Commits' },
-            { id: 'PR', label: 'Pull requests' },
-          ] as const
-        ).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setFilter(item.id)}
-            className={`h-8 px-3 rounded-[var(--radius-tag)] text-xs font-medium transition-[background-color,color] duration-[var(--dur-micro)] cursor-pointer ${
-              filter === item.id
-                ? 'bg-[var(--color-paper-2)] text-[var(--color-ink)] shadow-[var(--shadow-subtle)]'
-                : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="inline-flex flex-wrap bg-[var(--color-paper-3)] border border-[var(--color-rule)] rounded-[var(--radius-control)] p-0.5 gap-0.5">
+          {(
+            [
+              { id: 'ALL', label: 'All' },
+              { id: 'UNREAD', label: 'Unread' },
+              { id: 'READ', label: 'Read' },
+              { id: 'COMMIT', label: 'Commits' },
+              { id: 'PR', label: 'Pull requests' },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setFilter(item.id)}
+              className={`h-8 px-3 rounded-[var(--radius-tag)] text-xs font-medium transition-[background-color,color] duration-[var(--dur-micro)] cursor-pointer ${
+                filter === item.id
+                  ? 'bg-[var(--color-paper-2)] text-[var(--color-ink)] shadow-[var(--shadow-subtle)]'
+                  : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {isFetching && !isLoading && (
+          <span className="text-xs text-[var(--color-muted)] font-mono-measured">Updating</span>
+        )}
       </div>
 
       {isLoading ? (

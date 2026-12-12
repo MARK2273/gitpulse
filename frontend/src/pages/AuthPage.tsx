@@ -31,6 +31,7 @@ export function AuthPage() {
         method: 'POST',
         body: JSON.stringify(payload),
       });
+      queryClient.clear();
       queryClient.setQueryData(['auth', 'me'], { user: data.user });
       navigate('/');
     } catch (err) {
@@ -56,11 +57,12 @@ export function AuthPage() {
         <div className="grid grid-cols-2 bg-[var(--color-paper-3)] border border-[var(--color-rule)] p-0.5 rounded-[var(--radius-control)]">
           <button
             type="button"
+            disabled={loading}
             onClick={() => {
               setMode('login');
               setError(null);
             }}
-            className={`h-8 text-xs font-medium rounded-[var(--radius-tag)] transition-[background-color,color] duration-[var(--dur-micro)] cursor-pointer ${
+            className={`h-8 text-xs font-medium rounded-[var(--radius-tag)] transition-[background-color,color] duration-[var(--dur-micro)] cursor-pointer disabled:opacity-50 ${
               mode === 'login'
                 ? 'bg-[var(--color-paper-2)] text-[var(--color-ink)] shadow-[var(--shadow-subtle)]'
                 : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
@@ -70,11 +72,12 @@ export function AuthPage() {
           </button>
           <button
             type="button"
+            disabled={loading}
             onClick={() => {
               setMode('register');
               setError(null);
             }}
-            className={`h-8 text-xs font-medium rounded-[var(--radius-tag)] transition-[background-color,color] duration-[var(--dur-micro)] cursor-pointer ${
+            className={`h-8 text-xs font-medium rounded-[var(--radius-tag)] transition-[background-color,color] duration-[var(--dur-micro)] cursor-pointer disabled:opacity-50 ${
               mode === 'register'
                 ? 'bg-[var(--color-paper-2)] text-[var(--color-ink)] shadow-[var(--shadow-subtle)]'
                 : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'

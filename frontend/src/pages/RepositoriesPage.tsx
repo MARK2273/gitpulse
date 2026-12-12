@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, FolderGit2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { apiRequest } from '../api/client';
+import { invalidateRepositoryQueries } from '../api/invalidations';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Button } from '../components/ui/Button';
 import { EmptyState, NoticeBanner, SkeletonList } from '../components/ui/Feedback';
 import { Input } from '../components/ui/Input';
 import { Panel, SectionHeader } from '../components/ui/Panel';
 import { Switch } from '../components/ui/Switch';
-import { GitHubProfile, GitHubRepoOption, Repository } from '../types';
+import { GitHubProfile, GitHubRepoOption, MonitoringStatus, Repository } from '../types';
 import { formatRelativeTime, useTimeTick } from '../utils/time';
 
 export function RepositoriesPage() {
@@ -17,6 +18,10 @@ export function RepositoriesPage() {
   const queryClient = useQueryClient();
   const [manualRepo, setManualRepo] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    tone: 'ok' | 'warn' | 'error';
+    message: string;
+  } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Repository | null>(null);
   const [showPicker, setShowPicker] = useState(false);
 
@@ -42,57 +47,136 @@ export function RepositoriesPage() {
         method: 'POST',
         body: JSON.stringify({ fullName }),
       }),
-    onSuccess: async () => {
+    onSuccess: async (_data, fullName) => {
       setManualRepo('');
       setError(null);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
-        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
-      ]);
+      await invalidateRepositoryQueries(queryClient);
+      setFeedback({ tone: 'ok', message: `Added ${fullName}` });
     },
     onError: (err) => {
       setError(err instanceof Error ? err.message : 'Failed to add repository');
     },
   });
 
+  const toggleMutationKey = ['repositories-toggle-mutation'] as const;
+
   const toggleMutation = useMutation({
+    mutationKey: toggleMutationKey,
+    scope: { id: 'repositories-toggle' },
     mutationFn: ({ id, isMonitoringEnabled }: { id: string; isMonitoringEnabled: boolean }) =>
       apiRequest(`/repositories/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({ isMonitoringEnabled }),
       }),
-    onSuccess: async (_data, vars) => {
+    onMutate: async ({ id, isMonitoringEnabled }) => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
-        queryClient.invalidateQueries({ queryKey: ['repository', vars.id] }),
-        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
+        queryClient.cancelQueries({ queryKey: ['repositories'] }),
+        queryClient.cancelQueries({ queryKey: ['repository', id] }),
+        queryClient.cancelQueries({ queryKey: ['monitoring', 'status'] }),
       ]);
+
+      const prevRepos = queryClient.getQueryData<{ repositories: Repository[] }>(['repositories']);
+      const prevRepoDetail = queryClient.getQueryData<{ repository: Repository }>(['repository', id]);
+      const prevStatus = queryClient.getQueryData<{ status: MonitoringStatus }>([
+        'monitoring',
+        'status',
+      ]);
+
+      if (prevRepos) {
+        queryClient.setQueryData<{ repositories: Repository[] }>(['repositories'], {
+          repositories: prevRepos.repositories.map((r) =>
+            r.id === id ? { ...r, isMonitoringEnabled } : r,
+          ),
+        });
+      }
+      if (prevRepoDetail) {
+        queryClient.setQueryData<{ repository: Repository }>(['repository', id], {
+          repository: { ...prevRepoDetail.repository, isMonitoringEnabled },
+        });
+      }
+      if (prevStatus) {
+        const delta = isMonitoringEnabled ? 1 : -1;
+        queryClient.setQueryData<{ status: MonitoringStatus }>(['monitoring', 'status'], {
+          status: {
+            ...prevStatus.status,
+            activeRepositories: Math.max(0, prevStatus.status.activeRepositories + delta),
+          },
+        });
+      }
+
+      return { prevRepos, prevRepoDetail, prevStatus };
+    },
+    onError: (err, vars, ctx) => {
+      if (ctx?.prevRepos) queryClient.setQueryData(['repositories'], ctx.prevRepos);
+      if (ctx?.prevRepoDetail) {
+        queryClient.setQueryData(['repository', vars.id], ctx.prevRepoDetail);
+      }
+      if (ctx?.prevStatus) queryClient.setQueryData(['monitoring', 'status'], ctx.prevStatus);
+      setFeedback({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to update repository status',
+      });
+    },
+    onSettled: async (_data, _err, vars) => {
+      if (queryClient.isMutating({ mutationKey: toggleMutationKey }) === 1) {
+        await invalidateRepositoryQueries(queryClient, vars.id);
+      }
     },
   });
 
   const syncMutation = useMutation({
-    mutationFn: (id: string) => apiRequest(`/repositories/${id}/sync`, { method: 'POST' }),
-    onSuccess: async (_data, id) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
-        queryClient.invalidateQueries({ queryKey: ['repository', id] }),
-        queryClient.invalidateQueries({ queryKey: ['activities'] }),
-        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
-        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
-      ]);
+    mutationFn: (id: string) =>
+      apiRequest<{
+        result: {
+          repositoryFullName: string;
+          status: 'SUCCESS' | 'SKIPPED' | 'FAILED';
+          activitiesFound: number;
+          errorMessage?: string;
+        };
+      }>(`/repositories/${id}/sync`, { method: 'POST' }),
+    onSuccess: async (data, id) => {
+      await invalidateRepositoryQueries(queryClient, id);
+      const res = data.result;
+      if (res.status === 'FAILED') {
+        setFeedback({
+          tone: 'error',
+          message: `${res.repositoryFullName}: ${res.errorMessage ?? 'Sync failed'}`,
+        });
+      } else if (res.status === 'SKIPPED') {
+        setFeedback({
+          tone: 'warn',
+          message: `${res.repositoryFullName}: ${res.errorMessage ?? 'Skipped'}`,
+        });
+      } else {
+        setFeedback({
+          tone: 'ok',
+          message: `Synced ${res.repositoryFullName}: ${res.activitiesFound} new activity item(s)`,
+        });
+      }
+    },
+    onError: (err) => {
+      setFeedback({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to sync repository',
+      });
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiRequest(`/repositories/${id}`, { method: 'DELETE' }),
-    onSuccess: async () => {
+    onSuccess: async (_data, id) => {
+      const removedName = deleteTarget?.fullName ?? 'repository';
       setDeleteTarget(null);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
-        queryClient.invalidateQueries({ queryKey: ['activities'] }),
-        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
-        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
-      ]);
+      queryClient.removeQueries({ queryKey: ['repository', id] });
+      await invalidateRepositoryQueries(queryClient);
+      setFeedback({ tone: 'ok', message: `Removed ${removedName}` });
+    },
+    onError: (err) => {
+      setDeleteTarget(null);
+      setFeedback({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to remove repository',
+      });
     },
   });
 
@@ -116,6 +200,12 @@ export function RepositoriesPage() {
           Add repositories and manage per-repository monitoring state
         </p>
       </header>
+
+      {feedback && (
+        <NoticeBanner tone={feedback.tone} onDismiss={() => setFeedback(null)}>
+          {feedback.message}
+        </NoticeBanner>
+      )}
 
       {!ghProfileData?.profile && (
         <NoticeBanner
@@ -146,7 +236,7 @@ export function RepositoriesPage() {
             value={manualRepo}
             onChange={(e) => setManualRepo(e.target.value)}
             placeholder="owner/repository"
-            disabled={!ghProfileData?.profile}
+            disabled={!ghProfileData?.profile || addMutation.isPending}
             className="flex-1"
           />
           <Button
@@ -191,6 +281,8 @@ export function RepositoriesPage() {
                 ) : (
                   accessibleRepos.map((r) => {
                     const alreadyAdded = addedFullNames.has(r.fullName.toLowerCase());
+                    const isAddingThis =
+                      addMutation.isPending && addMutation.variables === r.fullName;
                     return (
                       <div
                         key={r.id}
@@ -216,7 +308,7 @@ export function RepositoriesPage() {
                           disabled={alreadyAdded || addMutation.isPending}
                           onClick={() => addMutation.mutate(r.fullName)}
                         >
-                          {alreadyAdded ? 'Added' : 'Select'}
+                          {alreadyAdded ? 'Added' : isAddingThis ? 'Adding' : 'Select'}
                         </Button>
                       </div>
                     );
@@ -312,13 +404,13 @@ export function RepositoriesPage() {
                         variant="secondary"
                         size="sm"
                         onClick={() => syncMutation.mutate(repo.id)}
-                        disabled={syncMutation.isPending}
+                        disabled={isSyncingThis}
                       >
                         <RefreshCw
                           className={`w-3.5 h-3.5 ${isSyncingThis ? 'animate-spin' : ''}`}
                           strokeWidth={1.6}
                         />
-                        <span>Sync</span>
+                        <span>{isSyncingThis ? 'Syncing' : 'Sync'}</span>
                       </Button>
                       <Button
                         variant="ghost"

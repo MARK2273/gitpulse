@@ -27,6 +27,7 @@ export function AppShell({ user, children }: AppShellProps) {
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [pullDistance, setPullDistance] = useState(0);
   const touchStartYRef = useRef<number | null>(null);
 
@@ -122,9 +123,17 @@ export function AppShell({ user, children }: AppShellProps) {
   const unreadCount = notifData?.unreadCount ?? 0;
 
   async function handleLogout() {
-    await apiRequest('/auth/logout', { method: 'POST' });
-    queryClient.clear();
-    navigate('/login');
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    try {
+      await apiRequest('/auth/logout', { method: 'POST' });
+    } catch {
+      // Clear local session regardless of transport error
+    } finally {
+      queryClient.clear();
+      navigate('/login');
+      setIsLoggingOut(false);
+    }
   }
 
   const navItems = [
@@ -161,15 +170,21 @@ export function AppShell({ user, children }: AppShellProps) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     dragStartXRef.current = e.clientX;
     didDragRef.current = false;
-    e.currentTarget.setPointerCapture(e.pointerId);
     setIsDragging(true);
     setDragProgress(activeIndex);
   }
 
   function handlePointerMove(e: PointerEvent<HTMLDivElement>) {
     if (!isDragging || dragStartXRef.current === null) return;
-    if (Math.abs(e.clientX - dragStartXRef.current) > 6) {
+    if (!didDragRef.current && Math.abs(e.clientX - dragStartXRef.current) > 6) {
       didDragRef.current = true;
+      if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore pointer capture errors on synthetic touch events
+        }
+      }
     }
     if (didDragRef.current) {
       setDragProgress(calcProgressFromClientX(e.clientX));
@@ -267,9 +282,10 @@ export function AppShell({ user, children }: AppShellProps) {
           <button
             type="button"
             onClick={handleLogout}
+            disabled={isLoggingOut}
             title="Sign out"
             aria-label="Sign out"
-            className="p-2 rounded-[var(--radius-control)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors duration-[var(--dur-micro)] cursor-pointer"
+            className="p-2 rounded-[var(--radius-control)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors duration-[var(--dur-micro)] cursor-pointer disabled:opacity-45"
           >
             <LogOut className="w-4 h-4" strokeWidth={1.6} />
           </button>
@@ -296,7 +312,8 @@ export function AppShell({ user, children }: AppShellProps) {
               <button
                 type="button"
                 onClick={handleManualRefresh}
-                className="p-2 rounded-[var(--radius-control)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors"
+                disabled={isRefreshing}
+                className="p-2 rounded-[var(--radius-control)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors cursor-pointer disabled:opacity-45"
                 aria-label="Refresh app"
                 title="Refresh data and check for updates"
               >
@@ -308,7 +325,8 @@ export function AppShell({ user, children }: AppShellProps) {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="p-2 rounded-[var(--radius-control)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors"
+                disabled={isLoggingOut}
+                className="p-2 rounded-[var(--radius-control)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors cursor-pointer disabled:opacity-45"
                 aria-label="Sign out"
               >
                 <LogOut className="w-4 h-4" strokeWidth={1.6} />
@@ -362,7 +380,7 @@ export function AppShell({ user, children }: AppShellProps) {
                 className={`pointer-events-none absolute inset-y-0 left-0 w-1/4 p-0.5 ${
                   isDragging
                     ? 'transition-none'
-                    : 'transition-transform duration-[var(--dur-short)] ease-[var(--ease-out)]'
+                    : 'motion-safe:transition-transform motion-reduce:transition-none duration-[var(--dur-short)] ease-[var(--ease-out)]'
                 }`}
                 style={{ transform: `translateX(${visualIndex * 100}%)` }}
               >

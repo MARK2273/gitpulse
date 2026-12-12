@@ -127,8 +127,8 @@ export interface Activity {
 
 export interface NotificationItem {
   id: string;
-  activityId: string;
-  repositoryId: string;
+  activityId: string | null;
+  repositoryId: string | null;
   repositoryName: string;
   developerUsername: string;
   activityType: ActivityType;

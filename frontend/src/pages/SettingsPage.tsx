@@ -2,6 +2,11 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Send, ShieldCheck, Smartphone, Unlink } from 'lucide-react';
 import { apiRequest } from '../api/client';
+import {
+  invalidateGitHubQueries,
+  invalidateNotificationQueries,
+  invalidateSettingsQueries,
+} from '../api/invalidations';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Button } from '../components/ui/Button';
 import { NoticeBanner } from '../components/ui/Feedback';
@@ -9,7 +14,7 @@ import { Input } from '../components/ui/Input';
 import { Panel, SectionHeader } from '../components/ui/Panel';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { Switch } from '../components/ui/Switch';
-import { GitHubProfile, PollingLog, UserSettings } from '../types';
+import { GitHubProfile, MonitoringStatus, PollingLog, UserSettings } from '../types';
 import {
   clearLocalPushSubscription,
   getPushSubscriptionEndpoint,
@@ -19,6 +24,11 @@ import {
 } from '../utils/push';
 import { formatDateTime } from '../utils/time';
 
+interface SettingsQueryData {
+  settings: UserSettings;
+  subscribedEndpoints?: string[];
+}
+
 export function SettingsPage() {
   const queryClient = useQueryClient();
   const [pat, setPat] = useState('');
@@ -26,9 +36,15 @@ export function SettingsPage() {
   const [displayName, setDisplayName] = useState('');
   const [ghEmail, setGhEmail] = useState('');
   const [ghError, setGhError] = useState<string | null>(null);
-  const [pushMessage, setPushMessage] = useState<string | null>(null);
+  const [ghSuccess, setGhSuccess] = useState<string | null>(null);
+  const [pushBanner, setPushBanner] = useState<{
+    tone: 'info' | 'ok' | 'error';
+    message: string;
+  } | null>(null);
+  const [prefsError, setPrefsError] = useState<string | null>(null);
   const [localEndpoint, setLocalEndpoint] = useState<string | null>(null);
   const [isTogglingPush, setIsTogglingPush] = useState(false);
+  const [pendingPushState, setPendingPushState] = useState<boolean | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
   useEffect(() => {
@@ -42,30 +58,8 @@ export function SettingsPage() {
 
   const { data: settingsData, isFetching: settingsFetching } = useQuery({
     queryKey: ['settings'],
-    queryFn: () =>
-      apiRequest<{ settings: UserSettings; subscribedEndpoints?: string[] }>('/settings'),
+    queryFn: () => apiRequest<SettingsQueryData>('/settings'),
   });
-
-  const serverAllowsPush = Boolean(settingsData?.settings?.pushNotificationsEnabled);
-  const serverHasEndpoint = Boolean(
-    localEndpoint && settingsData?.subscribedEndpoints?.includes(localEndpoint),
-  );
-  const devicePushEnabled = Boolean(localEndpoint && serverAllowsPush && serverHasEndpoint);
-
-  // If the backend disabled push or removed this device's subscription, clean up any stale local browser subscription
-  useEffect(() => {
-    if (!settingsData || !localEndpoint || isTogglingPush || settingsFetching) return;
-    if (!serverAllowsPush || !serverHasEndpoint) {
-      void clearLocalPushSubscription().then(() => setLocalEndpoint(null));
-    }
-  }, [
-    settingsData,
-    localEndpoint,
-    isTogglingPush,
-    settingsFetching,
-    serverAllowsPush,
-    serverHasEndpoint,
-  ]);
 
   const { data: logsData } = useQuery({
     queryKey: ['monitoring', 'logs'],
@@ -74,7 +68,7 @@ export function SettingsPage() {
 
   const connectMutation = useMutation({
     mutationFn: () =>
-      apiRequest('/github/connect', {
+      apiRequest<{ profile: GitHubProfile }>('/github/connect', {
         method: 'POST',
         body: JSON.stringify({
           personalAccessToken: pat,
@@ -83,16 +77,14 @@ export function SettingsPage() {
           email: ghEmail || undefined,
         }),
       }),
-    onSuccess: async () => {
+    onSuccess: async (res) => {
       setPat('');
       setGhError(null);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['github'] }),
-        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
-        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
-      ]);
+      await invalidateGitHubQueries(queryClient);
+      setGhSuccess(`Connected @${res.profile.githubUsername}`);
     },
     onError: (err) => {
+      setGhSuccess(null);
       setGhError(err instanceof Error ? err.message : 'Failed to validate GitHub token');
     },
   });
@@ -101,27 +93,104 @@ export function SettingsPage() {
     mutationFn: () => apiRequest('/github/disconnect', { method: 'DELETE' }),
     onSuccess: async () => {
       setConfirmDisconnect(false);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['github'] }),
-        queryClient.invalidateQueries({ queryKey: ['repositories'] }),
-        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
-      ]);
+      setGhError(null);
+      await invalidateGitHubQueries(queryClient);
+      setGhSuccess('Disconnected GitHub account');
+    },
+    onError: (err) => {
+      setConfirmDisconnect(false);
+      setGhError(err instanceof Error ? err.message : 'Failed to disconnect GitHub account');
     },
   });
 
+  const settingsMutationKey = ['settings-update-mutation'] as const;
+
   const updateSettingsMutation = useMutation({
+    mutationKey: settingsMutationKey,
+    scope: { id: 'settings-update' },
     mutationFn: (patch: Partial<UserSettings>) =>
-      apiRequest('/settings', {
+      apiRequest<{ settings: UserSettings }>('/settings', {
         method: 'PATCH',
         body: JSON.stringify(patch),
       }),
-    onSuccess: async () => {
+    onMutate: async (patch) => {
+      setPrefsError(null);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['settings'] }),
-        queryClient.invalidateQueries({ queryKey: ['monitoring'] }),
+        queryClient.cancelQueries({ queryKey: ['settings'] }),
+        queryClient.cancelQueries({ queryKey: ['monitoring', 'status'] }),
       ]);
+
+      const prevSettings = queryClient.getQueryData<SettingsQueryData>(['settings']);
+      const prevStatus = queryClient.getQueryData<{ status: MonitoringStatus }>([
+        'monitoring',
+        'status',
+      ]);
+
+      if (prevSettings) {
+        queryClient.setQueryData<SettingsQueryData>(['settings'], {
+          ...prevSettings,
+          settings: {
+            ...prevSettings.settings,
+            ...patch,
+            updatedAt: new Date().toISOString(),
+          },
+        });
+      }
+
+      if (prevStatus && typeof patch.autoPollingEnabled === 'boolean') {
+        queryClient.setQueryData<{ status: MonitoringStatus }>(['monitoring', 'status'], {
+          status: {
+            ...prevStatus.status,
+            autoPollingEnabled: patch.autoPollingEnabled,
+          },
+        });
+      }
+
+      return { prevSettings, prevStatus };
+    },
+    onError: (err, _patch, ctx) => {
+      if (ctx?.prevSettings) queryClient.setQueryData(['settings'], ctx.prevSettings);
+      if (ctx?.prevStatus) queryClient.setQueryData(['monitoring', 'status'], ctx.prevStatus);
+      setPrefsError(err instanceof Error ? err.message : 'Failed to update preferences');
+    },
+    onSettled: async () => {
+      if (queryClient.isMutating({ mutationKey: settingsMutationKey }) === 1) {
+        await invalidateSettingsQueries(queryClient);
+      }
     },
   });
+
+  const serverAllowsPush = Boolean(settingsData?.settings?.pushNotificationsEnabled);
+  const serverHasEndpoint = Boolean(
+    localEndpoint && settingsData?.subscribedEndpoints?.includes(localEndpoint),
+  );
+  const devicePushEnabled = Boolean(localEndpoint && serverAllowsPush && serverHasEndpoint);
+  const displayedDevicePushEnabled =
+    pendingPushState !== null ? pendingPushState : devicePushEnabled;
+
+  // Clean up any stale local browser subscription only when settled
+  useEffect(() => {
+    if (
+      !settingsData ||
+      !localEndpoint ||
+      isTogglingPush ||
+      settingsFetching ||
+      updateSettingsMutation.isPending
+    ) {
+      return;
+    }
+    if (!serverAllowsPush || !serverHasEndpoint) {
+      void clearLocalPushSubscription().then(() => setLocalEndpoint(null));
+    }
+  }, [
+    settingsData,
+    localEndpoint,
+    isTogglingPush,
+    settingsFetching,
+    updateSettingsMutation.isPending,
+    serverAllowsPush,
+    serverHasEndpoint,
+  ]);
 
   const testNotificationMutation = useMutation({
     mutationFn: () =>
@@ -131,19 +200,29 @@ export function SettingsPage() {
         deliveredCount: number;
         subscribersCount: number;
       }>('/notifications/test', { method: 'POST' }),
-    onSuccess: (data) => {
-      setPushMessage(data.message);
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    onSuccess: async (data) => {
+      await invalidateNotificationQueries(queryClient);
+      setPushBanner({ tone: 'ok', message: data.message });
     },
     onError: (err) => {
-      setPushMessage(err instanceof Error ? err.message : 'Failed to send test notification');
+      setPushBanner({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to send test notification',
+      });
     },
   });
 
   async function handleTogglePush(nextEnabled: boolean) {
     if (isTogglingPush) return;
-    setPushMessage(null);
     setIsTogglingPush(true);
+    setPendingPushState(nextEnabled);
+    setPushBanner({
+      tone: 'info',
+      message: nextEnabled
+        ? 'Enabling push notifications on this device...'
+        : 'Disabling push notifications on this device...',
+    });
+
     try {
       if (nextEnabled) {
         const result = await subscribeToPushNotifications();
@@ -152,19 +231,28 @@ export function SettingsPage() {
           await updateSettingsMutation.mutateAsync({ pushNotificationsEnabled: true });
           await queryClient.refetchQueries({ queryKey: ['settings'] });
           setLocalEndpoint(endpoint);
-          setPushMessage('Push notifications enabled on this device');
+          setPushBanner({ tone: 'ok', message: 'Push notifications enabled on this device' });
         } else {
           setLocalEndpoint(null);
-          setPushMessage(result.reason ?? 'Could not enable push notifications');
+          setPushBanner({
+            tone: 'error',
+            message: result.reason ?? 'Could not enable push notifications',
+          });
         }
       } else {
         await unsubscribeFromPushNotifications();
         setLocalEndpoint(null);
         await updateSettingsMutation.mutateAsync({ pushNotificationsEnabled: false });
         await queryClient.refetchQueries({ queryKey: ['settings'] });
-        setPushMessage('Push notifications disabled for this device');
+        setPushBanner({ tone: 'info', message: 'Push notifications disabled for this device' });
       }
+    } catch (err) {
+      setPushBanner({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to update push notification state',
+      });
     } finally {
+      setPendingPushState(null);
       setIsTogglingPush(false);
     }
   }
@@ -198,6 +286,12 @@ export function SettingsPage() {
             action={profile ? <StatusBadge tone="ok">Connected</StatusBadge> : undefined}
           />
 
+          {ghSuccess && (
+            <NoticeBanner tone="ok" onDismiss={() => setGhSuccess(null)}>
+              {ghSuccess}
+            </NoticeBanner>
+          )}
+
           {profile ? (
             <div className="pt-3 border-t border-[var(--color-rule)] flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
@@ -221,6 +315,7 @@ export function SettingsPage() {
               <Button
                 variant="secondary"
                 size="sm"
+                disabled={disconnectMutation.isPending}
                 onClick={() => setConfirmDisconnect(true)}
                 className="hover:text-[var(--color-bad)] hover:border-[var(--color-bad)] shrink-0"
               >
@@ -229,9 +324,15 @@ export function SettingsPage() {
               </Button>
             </div>
           ) : (
-            <form onSubmit={handleConnectSubmit} className="space-y-3 pt-2 border-t border-[var(--color-rule)]">
+            <form
+              onSubmit={handleConnectSubmit}
+              className="space-y-3 pt-2 border-t border-[var(--color-rule)]"
+            >
               <div className="text-xs text-[var(--color-ink-2)] flex items-start gap-2 leading-relaxed">
-                <ShieldCheck className="w-4 h-4 text-[var(--color-muted)] shrink-0 mt-0.5" strokeWidth={1.6} />
+                <ShieldCheck
+                  className="w-4 h-4 text-[var(--color-muted)] shrink-0 mt-0.5"
+                  strokeWidth={1.6}
+                />
                 <span>
                   Use a read-only fine-grained GitHub PAT (Metadata, Contents, Pull Requests). Your token is encrypted with AES-256-GCM on the server.
                 </span>
@@ -247,18 +348,21 @@ export function SettingsPage() {
                 <Input
                   type="text"
                   value={ghUsername}
+                  disabled={connectMutation.isPending}
                   onChange={(e) => setGhUsername(e.target.value)}
                   placeholder="GitHub username (optional)"
                 />
                 <Input
                   type="text"
                   value={displayName}
+                  disabled={connectMutation.isPending}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Display name (optional)"
                 />
                 <Input
                   type="email"
                   value={ghEmail}
+                  disabled={connectMutation.isPending}
                   onChange={(e) => setGhEmail(e.target.value)}
                   placeholder="Email address (optional)"
                   className="sm:col-span-2"
@@ -267,6 +371,7 @@ export function SettingsPage() {
                   type="password"
                   required
                   value={pat}
+                  disabled={connectMutation.isPending}
                   onChange={(e) => setPat(e.target.value)}
                   placeholder="GitHub Personal Access Token"
                   className="sm:col-span-2"
@@ -308,15 +413,15 @@ export function SettingsPage() {
                   ? 'Receive real-time alerts when qualifying commits or PRs are detected'
                   : 'Requires a supported browser or iOS Home Screen PWA (iOS 16.4+)'
               }
-              checked={devicePushEnabled}
+              checked={displayedDevicePushEnabled}
               disabled={!isPushSupported() || isTogglingPush}
               onChange={handleTogglePush}
             />
           </div>
 
-          {pushMessage && (
-            <NoticeBanner tone="info" onDismiss={() => setPushMessage(null)}>
-              {pushMessage}
+          {pushBanner && (
+            <NoticeBanner tone={pushBanner.tone} onDismiss={() => setPushBanner(null)}>
+              {pushBanner.message}
             </NoticeBanner>
           )}
 
@@ -336,6 +441,12 @@ export function SettingsPage() {
       {settings && (
         <Panel className="p-4 sm:p-5 space-y-2">
           <SectionHeader title="Monitoring preferences" />
+
+          {prefsError && (
+            <NoticeBanner tone="error" onDismiss={() => setPrefsError(null)}>
+              {prefsError}
+            </NoticeBanner>
+          )}
 
           <div className="divide-y divide-[var(--color-rule)] border-t border-[var(--color-rule)] mt-2">
             <Switch
@@ -385,10 +496,7 @@ export function SettingsPage() {
         ) : (
           <div className="divide-y divide-[var(--color-rule)] border-t border-[var(--color-rule)] max-h-72 overflow-y-auto">
             {logs.slice(0, 15).map((log) => (
-              <div
-                key={log.id}
-                className="py-3 flex items-center justify-between gap-4 text-xs"
-              >
+              <div key={log.id} className="py-3 flex items-center justify-between gap-4 text-xs">
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="font-medium text-[var(--color-ink)] truncate">

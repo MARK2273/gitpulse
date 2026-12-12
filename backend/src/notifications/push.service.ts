@@ -1,7 +1,13 @@
 import webpush from 'web-push';
 import { vapidConfig } from '../config/env.js';
 import { store } from '../repositories/store.js';
-import { Activity, MonitoredDeveloper, NotificationRecord, Repository } from '../types/models.js';
+import {
+  Activity,
+  MonitoredDeveloper,
+  NotificationRecord,
+  PushSubscriptionRecord,
+  Repository,
+} from '../types/models.js';
 import { decryptSecret, encryptSecret } from '../utils/crypto.js';
 import { logger } from '../utils/logger.js';
 import { getOrCreateSettings } from '../controllers/settings.controller.js';
@@ -134,34 +140,51 @@ export async function notifyForActivity(
     notificationId: notification.id,
   });
 
-  for (const sub of subs) {
-    try {
-      const keys = JSON.parse(decryptSecret(sub.encryptedSubscriptionKeys)) as {
-        p256dh: string;
-        auth: string;
-      };
-      await webpush.sendNotification(
+  await Promise.allSettled(
+    subs.map((sub) => sendPushToSubscriber(repo.userId, sub, payload, 'live')),
+  );
+}
+
+async function sendPushToSubscriber(
+  userId: string,
+  sub: PushSubscriptionRecord,
+  payload: string,
+  mode: 'live' | 'test',
+): Promise<boolean> {
+  try {
+    const keys = JSON.parse(decryptSecret(sub.encryptedSubscriptionKeys)) as {
+      p256dh: string;
+      auth: string;
+    };
+    await webpush.sendNotification(
+      {
+        endpoint: sub.endpoint,
+        keys,
+      },
+      payload,
+      { timeout: 5000 },
+    );
+    return true;
+  } catch (err) {
+    const statusCode =
+      typeof err === 'object' && err !== null && 'statusCode' in err
+        ? Number((err as { statusCode: unknown }).statusCode)
+        : undefined;
+    if (statusCode === 404 || statusCode === 410) {
+      logger.info('Removing expired push subscription', { endpoint: sub.endpoint });
+      removePushSubscription(userId, sub.endpoint);
+    } else {
+      logger.warn(
+        mode === 'test'
+          ? '[PUSH TEST] Failed delivering to subscriber'
+          : 'Failed to send web push notification',
         {
-          endpoint: sub.endpoint,
-          keys,
-        },
-        payload,
-      );
-    } catch (err) {
-      const statusCode =
-        typeof err === 'object' && err !== null && 'statusCode' in err
-          ? Number((err as { statusCode: unknown }).statusCode)
-          : undefined;
-      if (statusCode === 404 || statusCode === 410) {
-        logger.info('Removing expired push subscription', { endpoint: sub.endpoint });
-        removePushSubscription(repo.userId, sub.endpoint);
-      } else {
-        logger.warn('Failed to send web push notification', {
           statusCode,
           message: err instanceof Error ? err.message : 'Unknown error',
-        });
-      }
+        },
+      );
     }
+    return false;
   }
 }
 
@@ -175,8 +198,8 @@ export async function sendTestPushNotification(userId: string): Promise<{
 
   const notification = store.insertNotificationIfUnique({
     userId,
-    activityId: `test-${Date.now()}`,
-    repositoryId: 'test',
+    activityId: null,
+    repositoryId: null,
     repositoryName: 'GitPulse',
     developerUsername: 'system',
     activityType: 'COMMIT',
@@ -186,8 +209,8 @@ export async function sendTestPushNotification(userId: string): Promise<{
   }) || {
     id: store.generateId(),
     userId,
-    activityId: `test-${Date.now()}`,
-    repositoryId: 'test',
+    activityId: null,
+    repositoryId: null,
     repositoryName: 'GitPulse',
     developerUsername: 'system',
     activityType: 'COMMIT' as const,
@@ -214,34 +237,10 @@ export async function sendTestPushNotification(userId: string): Promise<{
       notificationId: notification.id,
     });
 
-    for (const sub of subs) {
-      try {
-        const keys = JSON.parse(decryptSecret(sub.encryptedSubscriptionKeys)) as {
-          p256dh: string;
-          auth: string;
-        };
-        await webpush.sendNotification(
-          {
-            endpoint: sub.endpoint,
-            keys,
-          },
-          payload,
-        );
-        deliveredCount++;
-      } catch (err) {
-        const statusCode =
-          typeof err === 'object' && err !== null && 'statusCode' in err
-            ? Number((err as { statusCode: unknown }).statusCode)
-            : undefined;
-        if (statusCode === 404 || statusCode === 410) {
-          removePushSubscription(userId, sub.endpoint);
-        }
-        logger.warn('[PUSH TEST] Failed delivering to subscriber', {
-          statusCode,
-          message: err instanceof Error ? err.message : 'Unknown error',
-        });
-      }
-    }
+    const results = await Promise.allSettled(
+      subs.map((sub) => sendPushToSubscriber(userId, sub, payload, 'test')),
+    );
+    deliveredCount = results.filter((r) => r.status === 'fulfilled' && r.value).length;
   }
 
   return {

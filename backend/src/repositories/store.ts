@@ -127,6 +127,9 @@ class DataStore {
 
   public async syncFromRemote(): Promise<void> {
     if (!this.useSupabase) return;
+    if (this.pendingRemoteSave) {
+      await this.pendingRemoteSave;
+    }
     const start = Date.now();
     try {
       const supabase = getSupabase();
@@ -547,7 +550,13 @@ class DataStore {
           is_read: n.isRead,
           sent_at: n.sentAt,
         }));
-        await supabase.from('notifications').upsert(payload);
+        const { error: notifErr } = await supabase.from('notifications').upsert(payload);
+        if (notifErr) {
+          logger.error('[SUPABASE FLUSH] Failed to upsert notifications', {
+            message: notifErr.message,
+            code: notifErr.code,
+          });
+        }
       }
 
       // Upsert Polling Logs
@@ -660,9 +669,11 @@ class DataStore {
   public insertNotificationIfUnique(
     notification: Omit<NotificationRecord, 'id' | 'sentAt' | 'isRead'>,
   ): NotificationRecord | null {
-    const exists = this.state.notifications.some(
-      (n) => n.userId === notification.userId && n.activityId === notification.activityId,
-    );
+    const exists =
+      notification.activityId !== null &&
+      this.state.notifications.some(
+        (n) => n.userId === notification.userId && n.activityId === notification.activityId,
+      );
     if (exists) return null;
 
     const record: NotificationRecord = {
