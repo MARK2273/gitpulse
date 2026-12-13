@@ -8,6 +8,7 @@ import {
   GitCommitHorizontal,
   GitPullRequest,
   History,
+  KeyRound,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -19,7 +20,7 @@ import { invalidateRepositoryQueries } from '../api/invalidations';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Button } from '../components/ui/Button';
 import { EmptyState, NoticeBanner, SkeletonList } from '../components/ui/Feedback';
-import { Input } from '../components/ui/Input';
+import { Input, Select } from '../components/ui/Input';
 import { Panel, SectionHeader } from '../components/ui/Panel';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { Switch } from '../components/ui/Switch';
@@ -27,6 +28,7 @@ import {
   Activity,
   BranchMode,
   Checkpoint,
+  GitHubProfile,
   GitHubUserOption,
   MonitoringStatus,
   Repository,
@@ -79,11 +81,16 @@ export function RepositoryDetailsPage() {
     enabled: Boolean(id),
   });
 
+  const { data: ghAccountsData } = useQuery({
+    queryKey: ['github', 'accounts'],
+    queryFn: () => apiRequest<{ accounts: GitHubProfile[] }>('/github/accounts'),
+  });
+
   const { data: userSearchData } = useQuery({
-    queryKey: ['github', 'users', searchQuery],
+    queryKey: ['github', 'users', searchQuery, id],
     queryFn: () =>
       apiRequest<{ users: GitHubUserOption[] }>(
-        `/github/users/search?q=${encodeURIComponent(searchQuery)}`,
+        `/github/users/search?q=${encodeURIComponent(searchQuery)}&repositoryId=${encodeURIComponent(id ?? '')}`,
       ),
     enabled: searchQuery.trim().length >= 2,
   });
@@ -328,6 +335,50 @@ export function RepositoryDetailsPage() {
     },
   });
 
+  const updateTokenMutation = useMutation({
+    mutationFn: (githubIntegrationId: string | null) =>
+      apiRequest<{ repository: Repository }>(`/repositories/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ githubIntegrationId }),
+      }),
+    onMutate: async (githubIntegrationId) => {
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: ['repository', id] }),
+        queryClient.cancelQueries({ queryKey: ['repositories'] }),
+      ]);
+      const prevRepo = queryClient.getQueryData<{ repository: Repository }>(['repository', id]);
+      const nextAcc = (ghAccountsData?.accounts ?? []).find((a) => a.id === githubIntegrationId);
+      if (prevRepo) {
+        queryClient.setQueryData<{ repository: Repository }>(['repository', id], {
+          repository: {
+            ...prevRepo.repository,
+            githubIntegrationId,
+            githubAccount: nextAcc
+              ? {
+                  id: nextAcc.id,
+                  label: nextAcc.label,
+                  githubUsername: nextAcc.githubUsername,
+                  avatarUrl: nextAcc.avatarUrl,
+                }
+              : null,
+          },
+        });
+      }
+      return { prevRepo };
+    },
+    onSuccess: async () => {
+      await invalidateAll();
+      setFeedback({ tone: 'ok', message: 'Updated GitHub token for this repository' });
+    },
+    onError: (err, _vars, ctx) => {
+      if (ctx?.prevRepo) queryClient.setQueryData(['repository', id], ctx.prevRepo);
+      setFeedback({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to update GitHub token',
+      });
+    },
+  });
+
   if (isLoading) {
     return (
       <div className="space-y-6">
@@ -357,6 +408,7 @@ export function RepositoryDetailsPage() {
   const checkpoints = checkpointsData?.checkpoints ?? [];
   const activities = activitiesData?.activities ?? [];
   const ghBranches = branchesData?.githubBranches ?? [];
+  const accounts = ghAccountsData?.accounts ?? [];
 
   function handleAddDeveloper(e: FormEvent) {
     e.preventDefault();
@@ -437,6 +489,12 @@ export function RepositoryDetailsPage() {
       {feedback && (
         <NoticeBanner tone={feedback.tone} onDismiss={() => setFeedback(null)}>
           {feedback.message}
+        </NoticeBanner>
+      )}
+
+      {accounts.length > 0 && !repo.githubIntegrationId && (
+        <NoticeBanner tone="warn">
+          This repository's assigned GitHub token was disconnected. Choose another token below or it will use your default token.
         </NoticeBanner>
       )}
 
@@ -636,6 +694,38 @@ export function RepositoryDetailsPage() {
               </Button>
             </div>
           </Panel>
+
+          {/* Assigned GitHub Token */}
+          {accounts.length > 0 && (
+            <Panel className="p-5 space-y-4">
+              <SectionHeader
+                title="GitHub token"
+                description="Choose which connected GitHub Personal Access Token polls and inspects this repository"
+              />
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-[var(--color-paper-3)] border border-[var(--color-rule)] flex items-center justify-center text-[var(--color-ink)] shrink-0">
+                  <KeyRound className="w-4 h-4" strokeWidth={2} />
+                </div>
+                <Select
+                  value={repo.githubIntegrationId ?? ''}
+                  disabled={updateTokenMutation.isPending}
+                  onChange={(e) => updateTokenMutation.mutate(e.target.value || null)}
+                  aria-label="Assigned GitHub token"
+                  className="flex-1 h-10 rounded-[var(--radius-control)]"
+                >
+                  <option value="">Use default token</option>
+                  {accounts.map((acc) => (
+                    <option key={acc.id} value={acc.id}>
+                      {acc.label
+                        ? `${acc.label} (@${acc.githubUsername})`
+                        : `@${acc.githubUsername}`}
+                      {acc.isDefault ? ' — Default' : ''}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </Panel>
+          )}
         </div>
 
         {/* Right Column: Monitored Developers */}

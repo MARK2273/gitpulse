@@ -6,7 +6,7 @@ import { Activity, PollingLog, Repository } from '../types/models.js';
 import { logger } from '../utils/logger.js';
 import { getOrCreateSettings } from '../controllers/settings.controller.js';
 import { resolveMonitoredBranchNames } from './checkpoint.service.js';
-import { getDecryptedTokenForUser } from './github.service.js';
+import { getDecryptedTokenForRepository } from './github.service.js';
 
 export interface SyncResult {
   repositoryId: string;
@@ -79,7 +79,7 @@ export async function syncRepository(
   let activitiesFound = 0;
 
   try {
-    const token = getDecryptedTokenForUser(repo.userId);
+    const token = getDecryptedTokenForRepository(repo);
     const settings = getOrCreateSettings(repo.userId);
 
     const enabledDevelopers = store.data.monitoredDevelopers.filter(

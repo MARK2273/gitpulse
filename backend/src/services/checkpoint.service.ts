@@ -2,7 +2,7 @@ import { githubClient } from '../integrations/github/githubClient.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { store } from '../repositories/store.js';
 import { Checkpoint, CheckpointBranch, Repository } from '../types/models.js';
-import { getDecryptedTokenForUser } from './github.service.js';
+import { getDecryptedTokenForRepository } from './github.service.js';
 import { getOwnedRepository } from './repository.service.js';
 
 export function resolveMonitoredBranchNames(
@@ -27,7 +27,7 @@ export function resolveMonitoredBranchNames(
 
 export async function setCheckpoint(userId: string, repositoryId: string): Promise<Checkpoint> {
   const repo = getOwnedRepository(userId, repositoryId);
-  const token = getDecryptedTokenForUser(userId);
+  const token = getDecryptedTokenForRepository(repo);
 
   const ghBranches = await githubClient.listBranches(token, repo.owner, repo.name);
   const branchShaMap = new Map(ghBranches.map((b) => [b.name, b.commitSha]));

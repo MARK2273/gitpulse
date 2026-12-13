@@ -334,6 +334,14 @@ export function DashboardPage() {
                         </Link>
                         <p className="text-xs font-semibold text-[var(--color-muted)] truncate mt-0.5">
                           {repo.owner}
+                          {repo.githubAccount ? (
+                            <span className="ml-1.5 text-[11px] font-bold text-[var(--color-ink-2)]">
+                              ·{' '}
+                              {repo.githubAccount.label
+                                ? `${repo.githubAccount.label} (@${repo.githubAccount.githubUsername})`
+                                : `@${repo.githubAccount.githubUsername}`}
+                            </span>
+                          ) : null}
                         </p>
                       </div>
                       <StatusBadge tone={repo.isMonitoringEnabled ? 'ok' : 'warn'}>

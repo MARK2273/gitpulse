@@ -33,11 +33,13 @@ export interface UserSettings {
 export interface GitHubIntegration {
   id: string;
   userId: string;
+  label: string | null;
   githubUsername: string;
   displayName: string | null;
   avatarUrl: string | null;
   email: string | null;
   encryptedAccessToken: string;
+  isDefault: boolean;
   connectedAt: string;
   updatedAt: string;
 }
@@ -45,6 +47,7 @@ export interface GitHubIntegration {
 export interface Repository {
   id: string;
   userId: string;
+  githubIntegrationId: string | null;
   githubRepositoryId: number;
   owner: string;
   name: string;

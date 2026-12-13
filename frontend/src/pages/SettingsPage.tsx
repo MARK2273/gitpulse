@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Send, ShieldCheck, Smartphone, Unlink } from 'lucide-react';
+import { Pencil, Plus, Send, ShieldCheck, Smartphone, Star, Trash2 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import {
   invalidateGitHubQueries,
@@ -31,10 +31,15 @@ interface SettingsQueryData {
 
 export function SettingsPage() {
   const queryClient = useQueryClient();
+  const [label, setLabel] = useState('');
   const [pat, setPat] = useState('');
   const [ghUsername, setGhUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [ghEmail, setGhEmail] = useState('');
+  const [makeDefault, setMakeDefault] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
+  const [editingLabel, setEditingLabel] = useState('');
   const [ghError, setGhError] = useState<string | null>(null);
   const [ghSuccess, setGhSuccess] = useState<string | null>(null);
   const [pushBanner, setPushBanner] = useState<{
@@ -45,15 +50,15 @@ export function SettingsPage() {
   const [localEndpoint, setLocalEndpoint] = useState<string | null>(null);
   const [isTogglingPush, setIsTogglingPush] = useState(false);
   const [pendingPushState, setPendingPushState] = useState<boolean | null>(null);
-  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [disconnectTarget, setDisconnectTarget] = useState<GitHubProfile | null>(null);
 
   useEffect(() => {
     void getPushSubscriptionEndpoint().then(setLocalEndpoint);
   }, []);
 
-  const { data: ghData } = useQuery({
-    queryKey: ['github', 'profile'],
-    queryFn: () => apiRequest<{ profile: GitHubProfile | null }>('/github/profile'),
+  const { data: ghAccountsData } = useQuery({
+    queryKey: ['github', 'accounts'],
+    queryFn: () => apiRequest<{ accounts: GitHubProfile[] }>('/github/accounts'),
   });
 
   const { data: settingsData, isFetching: settingsFetching } = useQuery({
@@ -68,20 +73,30 @@ export function SettingsPage() {
 
   const connectMutation = useMutation({
     mutationFn: () =>
-      apiRequest<{ profile: GitHubProfile }>('/github/connect', {
+      apiRequest<{ account: GitHubProfile; accounts: GitHubProfile[] }>('/github/accounts', {
         method: 'POST',
         body: JSON.stringify({
           personalAccessToken: pat,
+          label: label || undefined,
           githubUsername: ghUsername || undefined,
           displayName: displayName || undefined,
           email: ghEmail || undefined,
+          isDefault: makeDefault || undefined,
         }),
       }),
     onSuccess: async (res) => {
+      setLabel('');
       setPat('');
+      setGhUsername('');
+      setDisplayName('');
+      setGhEmail('');
+      setMakeDefault(false);
+      setShowAddForm(false);
       setGhError(null);
       await invalidateGitHubQueries(queryClient);
-      setGhSuccess(`Connected @${res.profile.githubUsername}`);
+      setGhSuccess(
+        `Connected ${res.account.label ? `${res.account.label} (@${res.account.githubUsername})` : `@${res.account.githubUsername}`}`,
+      );
     },
     onError: (err) => {
       setGhSuccess(null);
@@ -89,17 +104,61 @@ export function SettingsPage() {
     },
   });
 
-  const disconnectMutation = useMutation({
-    mutationFn: () => apiRequest('/github/disconnect', { method: 'DELETE' }),
-    onSuccess: async () => {
-      setConfirmDisconnect(false);
+  const updateAccountMutation = useMutation({
+    mutationFn: ({
+      id,
+      patch,
+    }: {
+      id: string;
+      patch: { label?: string | null; isDefault?: boolean };
+    }) =>
+      apiRequest<{ account: GitHubProfile; accounts: GitHubProfile[] }>(`/github/accounts/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      }),
+    onMutate: async ({ id, patch }) => {
+      await queryClient.cancelQueries({ queryKey: ['github', 'accounts'] });
+      const prev = queryClient.getQueryData<{ accounts: GitHubProfile[] }>(['github', 'accounts']);
+      if (prev) {
+        queryClient.setQueryData<{ accounts: GitHubProfile[] }>(['github', 'accounts'], {
+          accounts: prev.accounts.map((acc) => ({
+            ...acc,
+            label: acc.id === id && patch.label !== undefined ? patch.label : acc.label,
+            isDefault: patch.isDefault ? acc.id === id : acc.isDefault,
+          })),
+        });
+      }
+      return { prev };
+    },
+    onSuccess: async (res, vars) => {
+      setEditingAccountId(null);
+      setEditingLabel('');
       setGhError(null);
       await invalidateGitHubQueries(queryClient);
-      setGhSuccess('Disconnected GitHub account');
+      if (vars.patch.isDefault) {
+        setGhSuccess(`Set @${res.account.githubUsername} as default GitHub token`);
+      } else {
+        setGhSuccess(`Updated token label for @${res.account.githubUsername}`);
+      }
+    },
+    onError: (err, _vars, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(['github', 'accounts'], ctx.prev);
+      setGhError(err instanceof Error ? err.message : 'Failed to update GitHub token');
+    },
+  });
+
+  const disconnectMutation = useMutation({
+    mutationFn: (id: string) => apiRequest(`/github/accounts/${id}`, { method: 'DELETE' }),
+    onSuccess: async () => {
+      const removedName = disconnectTarget?.githubUsername ?? 'account';
+      setDisconnectTarget(null);
+      setGhError(null);
+      await invalidateGitHubQueries(queryClient);
+      setGhSuccess(`Disconnected @${removedName}`);
     },
     onError: (err) => {
-      setConfirmDisconnect(false);
-      setGhError(err instanceof Error ? err.message : 'Failed to disconnect GitHub account');
+      setDisconnectTarget(null);
+      setGhError(err instanceof Error ? err.message : 'Failed to disconnect GitHub token');
     },
   });
 
@@ -263,9 +322,10 @@ export function SettingsPage() {
     connectMutation.mutate();
   }
 
-  const profile = ghData?.profile;
+  const accounts = ghAccountsData?.accounts ?? [];
   const settings = settingsData?.settings;
   const logs = logsData?.logs ?? [];
+  const isAddFormVisible = accounts.length === 0 || showAddForm;
 
   return (
     <div className="space-y-8">
@@ -274,17 +334,32 @@ export function SettingsPage() {
           Settings
         </h1>
         <p className="text-[13px] font-medium text-[var(--color-muted)] mt-1.5">
-          GitHub credentials, device push alerts, and{' '}
+          GitHub tokens, device push alerts, and{' '}
           <span className="sticker-pill text-[11px] font-extrabold mx-0.5">polling</span> preferences
         </p>
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        {/* GitHub Integration */}
+        {/* GitHub Tokens & Accounts */}
         <Panel className="p-5 space-y-4">
           <SectionHeader
-            title="GitHub integration"
-            action={profile ? <StatusBadge tone="ok">Connected</StatusBadge> : undefined}
+            title="GitHub tokens & accounts"
+            description="Connect one or more Personal Access Tokens for different accounts or organizations"
+            action={
+              accounts.length > 0 ? (
+                <Button
+                  variant={showAddForm ? 'secondary' : 'primary'}
+                  size="sm"
+                  onClick={() => {
+                    setShowAddForm((v) => !v);
+                    setGhError(null);
+                  }}
+                >
+                  <Plus className="w-3.5 h-3.5" strokeWidth={2.3} />
+                  <span>{showAddForm ? 'Close' : 'Add token'}</span>
+                </Button>
+              ) : undefined
+            }
           />
 
           {ghSuccess && (
@@ -293,41 +368,149 @@ export function SettingsPage() {
             </NoticeBanner>
           )}
 
-          {profile ? (
-            <div className="p-3.5 rounded-[14px] bg-[var(--color-paper-3)] border border-[var(--color-rule)] flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                {profile.avatarUrl && (
-                  <img
-                    src={profile.avatarUrl}
-                    alt={profile.githubUsername}
-                    className="w-10 h-10 rounded-full border-[1.5px] border-[var(--color-rule)] bg-[var(--color-paper-2)] shrink-0"
-                  />
-                )}
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-[var(--color-ink)] truncate">
-                    {profile.displayName || profile.githubUsername}
+          {ghError && (
+            <NoticeBanner tone="error" onDismiss={() => setGhError(null)}>
+              {ghError}
+            </NoticeBanner>
+          )}
+
+          {accounts.length > 0 && (
+            <div className="space-y-2.5">
+              {accounts.map((acc) => {
+                const isEditingThis = editingAccountId === acc.id;
+                return (
+                  <div
+                    key={acc.id}
+                    className="p-3.5 rounded-[14px] bg-[var(--color-paper-3)] border border-[var(--color-rule)] space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        {acc.avatarUrl && (
+                          <img
+                            src={acc.avatarUrl}
+                            alt={acc.githubUsername}
+                            className="w-10 h-10 rounded-full border-[1.5px] border-[var(--color-rule)] bg-[var(--color-paper-2)] shrink-0"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex items-center flex-wrap gap-2">
+                            <span className="text-sm font-bold text-[var(--color-ink)] truncate">
+                              {acc.label || acc.displayName || acc.githubUsername}
+                            </span>
+                            {acc.isDefault && <StatusBadge tone="ok">Default</StatusBadge>}
+                          </div>
+                          <div className="text-xs font-medium text-[var(--color-muted)] truncate mt-0.5">
+                            @{acc.githubUsername}
+                            {acc.email ? ` (${acc.email})` : ''}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {!acc.isDefault && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={updateAccountMutation.isPending}
+                            onClick={() =>
+                              updateAccountMutation.mutate({
+                                id: acc.id,
+                                patch: { isDefault: true },
+                              })
+                            }
+                            className="bg-[var(--color-paper-2)]"
+                            title="Make default GitHub token"
+                          >
+                            <Star className="w-3 h-3" strokeWidth={2.2} />
+                            <span>Set default</span>
+                          </Button>
+                        )}
+                        <Button
+                          variant="secondary"
+                          size="icon"
+                          disabled={updateAccountMutation.isPending}
+                          onClick={() => {
+                            if (isEditingThis) {
+                              setEditingAccountId(null);
+                              setEditingLabel('');
+                            } else {
+                              setEditingAccountId(acc.id);
+                              setEditingLabel(acc.label ?? '');
+                            }
+                          }}
+                          title="Edit token label"
+                          aria-label={`Edit label for ${acc.githubUsername}`}
+                          className="bg-[var(--color-paper-2)]"
+                        >
+                          <Pencil className="w-3.5 h-3.5 shrink-0" strokeWidth={2.1} />
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="icon"
+                          disabled={disconnectMutation.isPending}
+                          onClick={() => setDisconnectTarget(acc)}
+                          title="Remove token"
+                          aria-label={`Disconnect ${acc.githubUsername}`}
+                          className="bg-[var(--color-paper-2)] text-[var(--color-ink-2)] hover:text-[var(--color-bad)] hover:bg-[var(--color-bad-soft)] hover:border-[var(--color-danger)] hover:shadow-[0_2px_0_var(--color-danger)]"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2.1} />
+                        </Button>
+                      </div>
+                    </div>
+
+                    {isEditingThis && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          updateAccountMutation.mutate({
+                            id: acc.id,
+                            patch: { label: editingLabel.trim() || null },
+                          });
+                        }}
+                        className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-[var(--color-rule)]"
+                      >
+                        <Input
+                          type="text"
+                          value={editingLabel}
+                          onChange={(e) => setEditingLabel(e.target.value)}
+                          placeholder="Label (e.g. Work, Personal, Client)"
+                          className="w-full sm:w-auto sm:flex-1 h-9 min-h-9"
+                        />
+                        <div className="flex items-center gap-2 shrink-0">
+                          <Button
+                            type="submit"
+                            variant="primary"
+                            size="sm"
+                            className="h-9"
+                            disabled={updateAccountMutation.isPending}
+                          >
+                            Save
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="h-9 bg-[var(--color-paper-2)]"
+                            onClick={() => {
+                              setEditingAccountId(null);
+                              setEditingLabel('');
+                            }}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </form>
+                    )}
                   </div>
-                  <div className="text-xs font-medium text-[var(--color-muted)] truncate">
-                    @{profile.githubUsername}
-                    {profile.email ? ` (${profile.email})` : ''}
-                  </div>
-                </div>
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={disconnectMutation.isPending}
-                onClick={() => setConfirmDisconnect(true)}
-                className="bg-[var(--color-paper-2)] hover:text-[var(--color-bad)] hover:bg-[var(--color-bad-soft)] hover:border-[var(--color-bad-border)] shrink-0"
-              >
-                <Unlink className="w-3.5 h-3.5" strokeWidth={2} />
-                <span>Disconnect</span>
-              </Button>
+                );
+              })}
             </div>
-          ) : (
+          )}
+
+          {isAddFormVisible && (
             <form
               onSubmit={handleConnectSubmit}
-              className="space-y-3.5 pt-3 border-t-[1.5px] border-[var(--color-rule)]"
+              className={`space-y-3.5 ${accounts.length > 0 ? 'pt-3.5 border-t-[1.5px] border-[var(--color-rule)]' : 'pt-3 border-t-[1.5px] border-[var(--color-rule)]'}`}
             >
               <div className="p-3 rounded-[14px] bg-[var(--color-paper-3)] border border-[var(--color-rule)] text-xs font-medium text-[var(--color-ink-2)] flex items-start gap-2.5 leading-relaxed">
                 <ShieldCheck
@@ -335,17 +518,18 @@ export function SettingsPage() {
                   strokeWidth={2}
                 />
                 <span>
-                  Use a read-only fine-grained GitHub PAT (Metadata, Contents, Pull Requests). Your token is encrypted with AES-256-GCM on the server.
+                  Use a read-only fine-grained GitHub PAT (Metadata, Contents, Pull Requests). Each token is encrypted with AES-256-GCM on the server.
                 </span>
               </div>
 
-              {ghError && (
-                <NoticeBanner tone="error" onDismiss={() => setGhError(null)}>
-                  {ghError}
-                </NoticeBanner>
-              )}
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <Input
+                  type="text"
+                  value={label}
+                  disabled={connectMutation.isPending}
+                  onChange={(e) => setLabel(e.target.value)}
+                  placeholder="Label (e.g. Work, Personal)"
+                />
                 <Input
                   type="text"
                   value={ghUsername}
@@ -366,7 +550,6 @@ export function SettingsPage() {
                   disabled={connectMutation.isPending}
                   onChange={(e) => setGhEmail(e.target.value)}
                   placeholder="Email address (optional)"
-                  className="sm:col-span-2"
                 />
                 <Input
                   type="password"
@@ -379,9 +562,34 @@ export function SettingsPage() {
                 />
               </div>
 
-              <Button type="submit" variant="primary" size="md" disabled={connectMutation.isPending}>
-                {connectMutation.isPending ? 'Validating token' : 'Validate and connect'}
-              </Button>
+              {accounts.length > 0 && (
+                <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--color-ink)] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={makeDefault}
+                    onChange={(e) => setMakeDefault(e.target.checked)}
+                    className="w-4 h-4 rounded accent-[var(--color-ink)]"
+                  />
+                  <span>Make this the default GitHub token</span>
+                </label>
+              )}
+
+              <div className="flex items-center gap-2">
+                <Button type="submit" variant="primary" size="md" disabled={connectMutation.isPending}>
+                  {connectMutation.isPending ? 'Validating token' : 'Validate and connect'}
+                </Button>
+                {accounts.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="md"
+                    disabled={connectMutation.isPending}
+                    onClick={() => setShowAddForm(false)}
+                  >
+                    Cancel
+                  </Button>
+                )}
+              </div>
             </form>
           )}
         </Panel>
@@ -537,14 +745,14 @@ export function SettingsPage() {
       </Panel>
 
       <ConfirmDialog
-        open={confirmDisconnect}
-        title="Disconnect GitHub account?"
-        description="Disconnecting your GitHub token stops repository polling until a new token is connected."
-        confirmLabel="Disconnect"
+        open={Boolean(disconnectTarget)}
+        title={`Disconnect @${disconnectTarget?.githubUsername ?? ''}?`}
+        description="Removing this GitHub token preserves your repositories, checkpoints, and activity history. Any repositories assigned to it will need another active token."
+        confirmLabel="Disconnect token"
         destructive
         loading={disconnectMutation.isPending}
-        onCancel={() => setConfirmDisconnect(false)}
-        onConfirm={() => disconnectMutation.mutate()}
+        onCancel={() => setDisconnectTarget(null)}
+        onConfirm={() => disconnectTarget && disconnectMutation.mutate(disconnectTarget.id)}
       />
     </div>
   );

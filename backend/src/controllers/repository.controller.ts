@@ -28,12 +28,14 @@ const branchModeEnum = z.enum(['DEFAULT_ONLY', 'ALL_BRANCHES', 'SPECIFIC_BRANCHE
 
 const createRepoSchema = z.object({
   fullName: z.string().min(3),
+  githubIntegrationId: z.string().min(1).optional(),
 });
 
 const updateRepoSchema = z.object({
   isMonitoringEnabled: z.boolean().optional(),
   notifyEnabled: z.boolean().optional(),
   branchMode: branchModeEnum.optional(),
+  githubIntegrationId: z.string().min(1).nullable().optional(),
 });
 
 const addDeveloperSchema = z.object({

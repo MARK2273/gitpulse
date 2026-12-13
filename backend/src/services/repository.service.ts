@@ -2,12 +2,25 @@ import { githubClient, GitHubBranchItem } from '../integrations/github/githubCli
 import { AppError } from '../middleware/errorHandler.js';
 import { store } from '../repositories/store.js';
 import { BranchMode, MonitoredBranch, MonitoredDeveloper, Repository } from '../types/models.js';
-import { getDecryptedTokenForUser } from './github.service.js';
+import {
+  getDecryptedTokenForRepository,
+  getGitHubIntegrationForUser,
+  getUserIntegrationsSorted,
+} from './github.service.js';
+import { decryptSecret } from '../utils/crypto.js';
+
+export interface RepositoryGitHubAccountSummary {
+  id: string;
+  label: string | null;
+  githubUsername: string;
+  avatarUrl: string | null;
+}
 
 export interface RepositoryWithDetails extends Repository {
   developers: MonitoredDeveloper[];
   monitoredBranches: MonitoredBranch[];
   activeCheckpoint: ReturnType<typeof getActiveCheckpointForRepo>;
+  githubAccount: RepositoryGitHubAccountSummary | null;
   stats: {
     newCommitsCount: number;
     newPrsCount: number;
@@ -44,11 +57,25 @@ export function enrichRepository(repo: Repository): RepositoryWithDetails {
   const newCommitsCount = relevantActivities.filter((a) => a.type === 'COMMIT').length;
   const newPrsCount = relevantActivities.filter((a) => a.type === 'PR_CREATED').length;
 
+  const linkedAccount = repo.githubIntegrationId
+    ? store.data.githubIntegrations.find(
+        (g) => g.id === repo.githubIntegrationId && g.userId === repo.userId,
+      )
+    : undefined;
+
   return {
     ...repo,
     developers,
     monitoredBranches,
     activeCheckpoint,
+    githubAccount: linkedAccount
+      ? {
+          id: linkedAccount.id,
+          label: linkedAccount.label ?? null,
+          githubUsername: linkedAccount.githubUsername,
+          avatarUrl: linkedAccount.avatarUrl,
+        }
+      : null,
     stats: {
       newCommitsCount,
       newPrsCount,
@@ -65,24 +92,56 @@ export function listUserRepositories(userId: string): RepositoryWithDetails[] {
 
 export async function addRepository(
   userId: string,
-  input: { fullName: string },
+  input: { fullName: string; githubIntegrationId?: string },
 ): Promise<RepositoryWithDetails> {
   const parts = input.fullName.trim().split('/');
   if (parts.length !== 2 || !parts[0] || !parts[1]) {
     throw new AppError(400, 'Repository must be in owner/repository format');
   }
   const [owner, name] = parts;
-  const token = getDecryptedTokenForUser(userId);
 
   let ghRepo;
-  try {
-    ghRepo = await githubClient.getRepository(token, owner, name);
-  } catch {
-    throw new AppError(
-      404,
-      `Repository "${owner}/${name}" could not be found or accessed with your GitHub token`,
-      'GITHUB_REPO_NOT_FOUND',
-    );
+  let resolvedIntegrationId: string;
+
+  if (input.githubIntegrationId) {
+    const selected = getGitHubIntegrationForUser(userId, input.githubIntegrationId);
+    const token = decryptSecret(selected.encryptedAccessToken);
+    try {
+      ghRepo = await githubClient.getRepository(token, owner, name);
+      resolvedIntegrationId = selected.id;
+    } catch {
+      throw new AppError(
+        404,
+        `Repository "${owner}/${name}" could not be found or accessed with the selected GitHub token`,
+        'GITHUB_REPO_NOT_FOUND',
+      );
+    }
+  } else {
+    const candidates = getUserIntegrationsSorted(userId);
+    if (candidates.length === 0) {
+      throw new AppError(400, 'GitHub account is not connected', 'GITHUB_NOT_CONNECTED');
+    }
+
+    let matchedId: string | null = null;
+    for (const acc of candidates) {
+      try {
+        const token = decryptSecret(acc.encryptedAccessToken);
+        ghRepo = await githubClient.getRepository(token, owner, name);
+        matchedId = acc.id;
+        break;
+      } catch {
+        // Try next connected GitHub token
+      }
+    }
+
+    if (!ghRepo || !matchedId) {
+      throw new AppError(
+        404,
+        `Repository "${owner}/${name}" could not be found or accessed with any connected GitHub token`,
+        'GITHUB_REPO_NOT_FOUND',
+      );
+    }
+    resolvedIntegrationId = matchedId;
   }
 
   const existing = store.data.repositories.find(
@@ -96,6 +155,7 @@ export async function addRepository(
   const repo: Repository = {
     id: store.generateId(),
     userId,
+    githubIntegrationId: resolvedIntegrationId,
     githubRepositoryId: ghRepo.id,
     owner: ghRepo.owner,
     name: ghRepo.name,
@@ -127,9 +187,13 @@ export function updateRepository(
     isMonitoringEnabled?: boolean;
     notifyEnabled?: boolean;
     branchMode?: BranchMode;
+    githubIntegrationId?: string | null;
   },
 ): RepositoryWithDetails {
   const repo = getOwnedRepository(userId, repositoryId);
+  if (patch.githubIntegrationId !== undefined && patch.githubIntegrationId !== null) {
+    getGitHubIntegrationForUser(userId, patch.githubIntegrationId);
+  }
   Object.assign(repo, patch, { updatedAt: new Date().toISOString() });
   store.save();
   return enrichRepository(repo);
@@ -171,7 +235,7 @@ export async function addDeveloper(
   repositoryId: string,
   input: { githubUsername: string },
 ): Promise<MonitoredDeveloper> {
-  getOwnedRepository(userId, repositoryId);
+  const repo = getOwnedRepository(userId, repositoryId);
   const username = input.githubUsername.trim();
   if (!username) {
     throw new AppError(400, 'GitHub username is required');
@@ -186,7 +250,7 @@ export async function addDeveloper(
     throw new AppError(409, `Developer "${username}" is already monitored for this repository`);
   }
 
-  const token = getDecryptedTokenForUser(userId);
+  const token = getDecryptedTokenForRepository(repo);
   const ghUser = await githubClient.getUser(token, username);
   if (!ghUser) {
     throw new AppError(404, `GitHub user "${username}" not found`);
@@ -252,7 +316,7 @@ export async function listRepoBranches(
   branchMode: BranchMode;
 }> {
   const repo = getOwnedRepository(userId, repositoryId);
-  const token = getDecryptedTokenForUser(userId);
+  const token = getDecryptedTokenForRepository(repo);
   const githubBranches = await githubClient.listBranches(token, repo.owner, repo.name);
   const selectedBranches = store.data.monitoredBranches
     .filter((b) => b.repositoryId === repositoryId)

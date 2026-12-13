@@ -186,11 +186,13 @@ class DataStore {
       const githubIntegrations: GitHubIntegration[] = (githubRes.data || []).map((row: any) => ({
         id: row.id,
         userId: row.user_id,
+        label: row.label ?? null,
         githubUsername: row.github_username,
         displayName: row.display_name,
         avatarUrl: row.avatar_url,
         email: row.email,
         encryptedAccessToken: row.encrypted_access_token,
+        isDefault: Boolean(row.is_default),
         connectedAt: row.connected_at,
         updatedAt: row.updated_at,
       }));
@@ -198,6 +200,7 @@ class DataStore {
       const repositories: Repository[] = (reposRes.data || []).map((row: any) => ({
         id: row.id,
         userId: row.user_id,
+        githubIntegrationId: row.github_integration_id ?? null,
         githubRepositoryId: Number(row.github_repository_id),
         owner: row.owner,
         name: row.name,
@@ -410,15 +413,23 @@ class DataStore {
         const payload = this.state.githubIntegrations.map((g) => ({
           id: g.id,
           user_id: g.userId,
+          label: g.label,
           github_username: g.githubUsername,
           display_name: g.displayName,
           avatar_url: g.avatarUrl,
           email: g.email,
           encrypted_access_token: g.encryptedAccessToken,
+          is_default: g.isDefault,
           connected_at: g.connectedAt,
           updated_at: g.updatedAt,
         }));
-        await supabase.from('github_integrations').upsert(payload);
+        const { error: ghErr } = await supabase.from('github_integrations').upsert(payload);
+        if (ghErr) {
+          logger.error('[SUPABASE FLUSH] Failed to upsert github_integrations', {
+            message: ghErr.message,
+            code: ghErr.code,
+          });
+        }
       }
 
       // Upsert Repositories
@@ -426,6 +437,7 @@ class DataStore {
         const payload = this.state.repositories.map((r) => ({
           id: r.id,
           user_id: r.userId,
+          github_integration_id: r.githubIntegrationId,
           github_repository_id: r.githubRepositoryId,
           owner: r.owner,
           name: r.name,

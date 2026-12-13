@@ -344,4 +344,125 @@ describe('GitPulse Backend E2E & Polling Engine', () => {
     await runScheduledPollingCycle();
     expect(store.data.pushSubscriptions).toHaveLength(0);
   });
+
+  it('supports multiple GitHub tokens per user, repo linking, per-token polling, and safe removal', async () => {
+    vi.spyOn(githubClient, 'validateToken').mockImplementation(async (token: string) => {
+      if (token === 'ghp_work_token_1111111111') {
+        return {
+          login: 'ayush-work',
+          name: 'Ayush Work',
+          avatarUrl: 'https://avatars.githubusercontent.com/u/10',
+          email: 'work@example.com',
+        };
+      }
+      return {
+        login: 'ayush-personal',
+        name: 'Ayush Personal',
+        avatarUrl: 'https://avatars.githubusercontent.com/u/11',
+        email: 'personal@example.com',
+      };
+    });
+
+    const connect1 = await request(app)
+      .post('/api/github/accounts')
+      .set('Cookie', authCookie)
+      .send({ label: 'Work', personalAccessToken: 'ghp_work_token_1111111111' });
+    expect(connect1.status).toBe(200);
+    expect(connect1.body.account.isDefault).toBe(true);
+    expect(connect1.body.accounts).toHaveLength(1);
+
+    const connect2 = await request(app)
+      .post('/api/github/accounts')
+      .set('Cookie', authCookie)
+      .send({ label: 'Personal', personalAccessToken: 'ghp_personal_token_2222222222' });
+    expect(connect2.status).toBe(200);
+    expect(connect2.body.account.isDefault).toBe(false);
+    expect(connect2.body.accounts).toHaveLength(2);
+
+    const workAccId = connect1.body.account.id as string;
+    const personalAccId = connect2.body.account.id as string;
+
+    // Auto-detects Personal token when Work token cannot access personal/side-project
+    vi.spyOn(githubClient, 'getRepository').mockImplementation(
+      async (token: string, owner: string, repo: string) => {
+        if (owner === 'work-org' && token === 'ghp_work_token_1111111111') {
+          return {
+            id: 201,
+            owner,
+            name: repo,
+            fullName: `${owner}/${repo}`,
+            htmlUrl: `https://github.com/${owner}/${repo}`,
+            defaultBranch: 'main',
+            private: true,
+            description: null,
+            updatedAt: null,
+          };
+        }
+        if (owner === 'personal-dev' && token === 'ghp_personal_token_2222222222') {
+          return {
+            id: 202,
+            owner,
+            name: repo,
+            fullName: `${owner}/${repo}`,
+            htmlUrl: `https://github.com/${owner}/${repo}`,
+            defaultBranch: 'main',
+            private: true,
+            description: null,
+            updatedAt: null,
+          };
+        }
+        throw new Error('Not found');
+      },
+    );
+
+    const workRepoRes = await request(app)
+      .post('/api/repositories')
+      .set('Cookie', authCookie)
+      .send({ fullName: 'work-org/app', githubIntegrationId: workAccId });
+    expect(workRepoRes.status).toBe(201);
+    expect(workRepoRes.body.repository.githubIntegrationId).toBe(workAccId);
+    expect(workRepoRes.body.repository.githubAccount?.label).toBe('Work');
+
+    const personalRepoRes = await request(app)
+      .post('/api/repositories')
+      .set('Cookie', authCookie)
+      .send({ fullName: 'personal-dev/side-project' });
+    expect(personalRepoRes.status).toBe(201);
+    expect(personalRepoRes.body.repository.githubIntegrationId).toBe(personalAccId);
+    expect(personalRepoRes.body.repository.githubAccount?.label).toBe('Personal');
+
+    const listBranchesTokens: Record<string, string> = {};
+    vi.spyOn(githubClient, 'listBranches').mockImplementation(
+      async (token: string, owner: string) => {
+        listBranchesTokens[owner] = token;
+        return [{ name: 'main', commitSha: 'SHA_BASE' }];
+      },
+    );
+
+    await request(app)
+      .post(`/api/repositories/${workRepoRes.body.repository.id}/checkpoint`)
+      .set('Cookie', authCookie);
+    await request(app)
+      .post(`/api/repositories/${personalRepoRes.body.repository.id}/checkpoint`)
+      .set('Cookie', authCookie);
+
+    expect(listBranchesTokens['work-org']).toBe('ghp_work_token_1111111111');
+    expect(listBranchesTokens['personal-dev']).toBe('ghp_personal_token_2222222222');
+
+    // Removing the default Work token preserves the repository row and promotes Personal to default
+    const delWorkRes = await request(app)
+      .delete(`/api/github/accounts/${workAccId}`)
+      .set('Cookie', authCookie);
+    expect(delWorkRes.status).toBe(200);
+    expect(delWorkRes.body.accounts).toHaveLength(1);
+    expect(delWorkRes.body.accounts[0].id).toBe(personalAccId);
+    expect(delWorkRes.body.accounts[0].isDefault).toBe(true);
+
+    const reposAfterRes = await request(app).get('/api/repositories').set('Cookie', authCookie);
+    expect(reposAfterRes.body.repositories).toHaveLength(2);
+    const unlinkedWorkRepo = reposAfterRes.body.repositories.find(
+      (r: { id: string }) => r.id === workRepoRes.body.repository.id,
+    );
+    expect(unlinkedWorkRepo.githubIntegrationId).toBeNull();
+  });
 });

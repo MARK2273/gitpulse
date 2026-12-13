@@ -1,13 +1,13 @@
 import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, FolderGit2, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ExternalLink, FolderGit2, KeyRound, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { invalidateRepositoryQueries } from '../api/invalidations';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Button } from '../components/ui/Button';
 import { EmptyState, NoticeBanner, SkeletonList } from '../components/ui/Feedback';
-import { Input } from '../components/ui/Input';
+import { Input, Select } from '../components/ui/Input';
 import { Panel, SectionHeader } from '../components/ui/Panel';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { Switch } from '../components/ui/Switch';
@@ -18,6 +18,7 @@ export function RepositoriesPage() {
   useTimeTick(15000);
   const queryClient = useQueryClient();
   const [manualRepo, setManualRepo] = useState('');
+  const [selectedIntegrationId, setSelectedIntegrationId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     tone: 'ok' | 'warn' | 'error';
@@ -26,10 +27,13 @@ export function RepositoriesPage() {
   const [deleteTarget, setDeleteTarget] = useState<Repository | null>(null);
   const [showPicker, setShowPicker] = useState(false);
 
-  const { data: ghProfileData } = useQuery({
-    queryKey: ['github', 'profile'],
-    queryFn: () => apiRequest<{ profile: GitHubProfile | null }>('/github/profile'),
+  const { data: ghAccountsData } = useQuery({
+    queryKey: ['github', 'accounts'],
+    queryFn: () => apiRequest<{ accounts: GitHubProfile[] }>('/github/accounts'),
   });
+
+  const accounts = ghAccountsData?.accounts ?? [];
+  const hasGitHubToken = accounts.length > 0;
 
   const { data: reposData, isLoading } = useQuery({
     queryKey: ['repositories'],
@@ -37,22 +41,36 @@ export function RepositoriesPage() {
   });
 
   const { data: accessibleData, isFetching: accessibleLoading } = useQuery({
-    queryKey: ['github', 'repositories'],
-    queryFn: () => apiRequest<{ repositories: GitHubRepoOption[] }>('/github/repositories'),
-    enabled: Boolean(ghProfileData?.profile) && showPicker,
+    queryKey: ['github', 'repositories', selectedIntegrationId || 'ALL'],
+    queryFn: () =>
+      apiRequest<{ repositories: GitHubRepoOption[] }>(
+        selectedIntegrationId
+          ? `/github/repositories?integrationId=${encodeURIComponent(selectedIntegrationId)}`
+          : '/github/repositories',
+      ),
+    enabled: hasGitHubToken && showPicker,
   });
 
   const addMutation = useMutation({
-    mutationFn: (fullName: string) =>
+    mutationFn: ({
+      fullName,
+      githubIntegrationId,
+    }: {
+      fullName: string;
+      githubIntegrationId?: string;
+    }) =>
       apiRequest('/repositories', {
         method: 'POST',
-        body: JSON.stringify({ fullName }),
+        body: JSON.stringify({
+          fullName,
+          githubIntegrationId: githubIntegrationId || undefined,
+        }),
       }),
-    onSuccess: async (_data, fullName) => {
+    onSuccess: async (_data, vars) => {
       setManualRepo('');
       setError(null);
       await invalidateRepositoryQueries(queryClient);
-      setFeedback({ tone: 'ok', message: `Added ${fullName}` });
+      setFeedback({ tone: 'ok', message: `Added ${vars.fullName}` });
     },
     onError: (err) => {
       setError(err instanceof Error ? err.message : 'Failed to add repository');
@@ -188,7 +206,10 @@ export function RepositoriesPage() {
   function handleManualAdd(e: FormEvent) {
     e.preventDefault();
     if (!manualRepo.trim()) return;
-    addMutation.mutate(manualRepo.trim());
+    addMutation.mutate({
+      fullName: manualRepo.trim(),
+      githubIntegrationId: selectedIntegrationId || undefined,
+    });
   }
 
   return (
@@ -209,7 +230,7 @@ export function RepositoriesPage() {
         </NoticeBanner>
       )}
 
-      {!ghProfileData?.profile && (
+      {!hasGitHubToken && (
         <NoticeBanner
           tone="warn"
           action={
@@ -221,7 +242,7 @@ export function RepositoriesPage() {
             </Link>
           }
         >
-          Connect your GitHub Personal Access Token before adding repositories
+          Connect a GitHub Personal Access Token before adding repositories
         </NoticeBanner>
       )}
 
@@ -229,23 +250,38 @@ export function RepositoriesPage() {
       <Panel className="p-5 space-y-4">
         <SectionHeader
           title="Add repository"
-          description="Enter an owner/repository slug or browse repositories accessible to your token"
+          description="Enter an owner/repository slug or browse repositories accessible to your connected GitHub tokens"
         />
 
         <form onSubmit={handleManualAdd} className="flex flex-col sm:flex-row gap-2.5">
+          {accounts.length > 1 && (
+            <Select
+              value={selectedIntegrationId}
+              onChange={(e) => setSelectedIntegrationId(e.target.value)}
+              aria-label="Select GitHub token"
+              className="h-10 rounded-[var(--radius-control)]"
+            >
+              <option value="">Auto-detect token</option>
+              {accounts.map((acc) => (
+                <option key={acc.id} value={acc.id}>
+                  {acc.label ? `${acc.label} (@${acc.githubUsername})` : `@${acc.githubUsername}`}
+                </option>
+              ))}
+            </Select>
+          )}
           <Input
             type="text"
             value={manualRepo}
             onChange={(e) => setManualRepo(e.target.value)}
             placeholder="owner/repository"
-            disabled={!ghProfileData?.profile || addMutation.isPending}
+            disabled={!hasGitHubToken || addMutation.isPending}
             className="w-full sm:w-auto sm:flex-1"
           />
           <Button
             type="submit"
             variant="primary"
             size="md"
-            disabled={!ghProfileData?.profile || addMutation.isPending}
+            disabled={!hasGitHubToken || addMutation.isPending}
           >
             <Plus className="w-4 h-4" strokeWidth={2.3} />
             <span>{addMutation.isPending ? 'Adding' : 'Add repository'}</span>
@@ -258,7 +294,7 @@ export function RepositoriesPage() {
           </NoticeBanner>
         )}
 
-        {ghProfileData?.profile && (
+        {hasGitHubToken && (
           <div className="pt-1">
             <button
               type="button"
@@ -284,15 +320,22 @@ export function RepositoriesPage() {
                   accessibleRepos.map((r) => {
                     const alreadyAdded = addedFullNames.has(r.fullName.toLowerCase());
                     const isAddingThis =
-                      addMutation.isPending && addMutation.variables === r.fullName;
+                      addMutation.isPending && addMutation.variables?.fullName === r.fullName;
                     return (
                       <div
                         key={r.id}
                         className="px-4 py-3 flex items-center justify-between gap-3 text-xs"
                       >
                         <div className="min-w-0">
-                          <div className="font-bold text-[var(--color-ink)] truncate">
-                            {r.fullName}
+                          <div className="flex items-center flex-wrap gap-2">
+                            <span className="font-bold text-[var(--color-ink)] truncate">
+                              {r.fullName}
+                            </span>
+                            {r.integrationUsername && accounts.length > 1 && (
+                              <span className="font-mono-measured text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--color-paper-3)] border border-[var(--color-rule)] text-[var(--color-ink-2)]">
+                                {r.integrationLabel || `@${r.integrationUsername}`}
+                              </span>
+                            )}
                           </div>
                           <div className="text-[11px] font-medium text-[var(--color-muted)] mt-0.5 flex items-center gap-3">
                             <span>
@@ -308,7 +351,12 @@ export function RepositoriesPage() {
                           variant={alreadyAdded ? 'secondary' : 'primary'}
                           size="sm"
                           disabled={alreadyAdded || addMutation.isPending}
-                          onClick={() => addMutation.mutate(r.fullName)}
+                          onClick={() =>
+                            addMutation.mutate({
+                              fullName: r.fullName,
+                              githubIntegrationId: selectedIntegrationId || r.integrationId,
+                            })
+                          }
                         >
                           {alreadyAdded ? 'Added' : isAddingThis ? 'Adding' : 'Select'}
                         </Button>
@@ -372,6 +420,20 @@ export function RepositoriesPage() {
                           {repo.defaultBranch}
                         </span>
                       </span>
+                      {repo.githubAccount ? (
+                        <span className="inline-flex items-center gap-1">
+                          <KeyRound className="w-3 h-3 text-[var(--color-ink-2)]" strokeWidth={2} />
+                          <span className="font-semibold text-[var(--color-ink-2)]">
+                            {repo.githubAccount.label
+                              ? `${repo.githubAccount.label} (@${repo.githubAccount.githubUsername})`
+                              : `@${repo.githubAccount.githubUsername}`}
+                          </span>
+                        </span>
+                      ) : hasGitHubToken ? (
+                        <span className="text-[var(--color-warn)] font-bold">
+                          Using default token
+                        </span>
+                      ) : null}
                       <span>
                         Last sync{' '}
                         <span className="font-mono-measured font-semibold text-[var(--color-ink-2)]">

@@ -21,19 +21,23 @@ CREATE TABLE IF NOT EXISTS public.user_settings (
 
 CREATE TABLE IF NOT EXISTS public.github_integrations (
   id text PRIMARY KEY,
-  user_id text NOT NULL UNIQUE REFERENCES public.users(id) ON DELETE CASCADE,
+  user_id text NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  label text,
   github_username text NOT NULL,
   display_name text,
   avatar_url text,
   email text,
   encrypted_access_token text NOT NULL,
+  is_default boolean NOT NULL DEFAULT false,
   connected_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE INDEX IF NOT EXISTS idx_github_integrations_user_id ON public.github_integrations(user_id);
 
 CREATE TABLE IF NOT EXISTS public.repositories (
   id text PRIMARY KEY,
   user_id text NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  github_integration_id text REFERENCES public.github_integrations(id) ON DELETE SET NULL,
   github_repository_id bigint NOT NULL,
   owner text NOT NULL,
   name text NOT NULL,
@@ -54,6 +58,7 @@ CREATE TABLE IF NOT EXISTS public.repositories (
   CONSTRAINT uq_repo_user_github_id UNIQUE (user_id, github_repository_id)
 );
 CREATE INDEX IF NOT EXISTS idx_repositories_user_id ON public.repositories(user_id);
+CREATE INDEX IF NOT EXISTS idx_repositories_github_integration_id ON public.repositories(github_integration_id);
 
 CREATE TABLE IF NOT EXISTS public.monitored_developers (
   id text PRIMARY KEY,

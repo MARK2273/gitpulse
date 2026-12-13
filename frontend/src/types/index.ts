@@ -28,11 +28,14 @@ export interface UserSettings {
 
 export interface GitHubProfile {
   id: string;
+  label: string | null;
   githubUsername: string;
   displayName: string | null;
   avatarUrl: string | null;
   email: string | null;
+  isDefault: boolean;
   connectedAt: string;
+  updatedAt?: string;
 }
 
 export interface GitHubRepoOption {
@@ -44,6 +47,9 @@ export interface GitHubRepoOption {
   defaultBranch: string;
   private: boolean;
   description: string | null;
+  integrationId?: string;
+  integrationLabel?: string | null;
+  integrationUsername?: string;
 }
 
 export interface GitHubUserOption {
@@ -82,6 +88,13 @@ export interface Checkpoint {
 export interface Repository {
   id: string;
   userId: string;
+  githubIntegrationId: string | null;
+  githubAccount?: {
+    id: string;
+    label: string | null;
+    githubUsername: string;
+    avatarUrl: string | null;
+  } | null;
   githubRepositoryId: number;
   owner: string;
   name: string;
