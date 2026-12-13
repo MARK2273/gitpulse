@@ -11,6 +11,7 @@ import {
 import { decryptSecret, encryptSecret } from '../utils/crypto.js';
 import { logger } from '../utils/logger.js';
 import { getOrCreateSettings } from '../controllers/settings.controller.js';
+import { getGitHubProfile } from '../services/github.service.js';
 
 webpush.setVapidDetails(vapidConfig.subject, vapidConfig.publicKey, vapidConfig.privateKey);
 
@@ -102,6 +103,7 @@ export async function notifyForActivity(
   if (developer && !developer.notifyEnabled) return;
 
   const { title, body } = buildNotificationMessage(repo, activity);
+  const avatarUrl = activity.developerAvatarUrl ?? developer?.avatarUrl ?? null;
 
   const notification = store.insertNotificationIfUnique({
     userId: repo.userId,
@@ -109,6 +111,7 @@ export async function notifyForActivity(
     repositoryId: repo.id,
     repositoryName: repo.fullName,
     developerUsername: activity.developerUsername,
+    developerAvatarUrl: avatarUrl,
     activityType: activity.type,
     githubUrl: activity.githubUrl,
     title,
@@ -135,6 +138,7 @@ export async function notifyForActivity(
   const payload = JSON.stringify({
     title,
     body,
+    icon: avatarUrl ?? undefined,
     url: `/repositories/${repo.id}`,
     githubUrl: activity.githubUrl,
     notificationId: notification.id,
@@ -195,13 +199,16 @@ export async function sendTestPushNotification(userId: string): Promise<{
 }> {
   const title = 'GitPulse Test Notification';
   const body = 'Push notifications are working properly on this device!';
+  const defaultAccount = getGitHubProfile(userId);
+  const avatarUrl = defaultAccount?.avatarUrl ?? null;
 
   const notification = store.insertNotificationIfUnique({
     userId,
     activityId: null,
     repositoryId: null,
     repositoryName: 'GitPulse',
-    developerUsername: 'system',
+    developerUsername: defaultAccount?.githubUsername ?? 'system',
+    developerAvatarUrl: avatarUrl,
     activityType: 'COMMIT',
     githubUrl: 'https://github.com',
     title,
@@ -212,7 +219,8 @@ export async function sendTestPushNotification(userId: string): Promise<{
     activityId: null,
     repositoryId: null,
     repositoryName: 'GitPulse',
-    developerUsername: 'system',
+    developerUsername: defaultAccount?.githubUsername ?? 'system',
+    developerAvatarUrl: avatarUrl,
     activityType: 'COMMIT' as const,
     githubUrl: 'https://github.com',
     title,
@@ -232,6 +240,7 @@ export async function sendTestPushNotification(userId: string): Promise<{
     const payload = JSON.stringify({
       title,
       body,
+      icon: avatarUrl ?? undefined,
       url: '/notifications',
       githubUrl: 'https://github.com',
       notificationId: notification.id,

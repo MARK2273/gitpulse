@@ -138,6 +138,7 @@ export interface NotificationRecord {
   repositoryId: string | null;
   repositoryName: string;
   developerUsername: string;
+  developerAvatarUrl: string | null;
   activityType: ActivityType;
   githubUrl: string;
   title: string;

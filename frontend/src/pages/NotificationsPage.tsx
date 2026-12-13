@@ -261,19 +261,43 @@ export function NotificationsPage() {
                     className="absolute left-0 top-2.5 bottom-2.5 w-[3.5px] rounded-r-full bg-[var(--color-accent)]"
                   />
                 )}
-                <div
-                  className={`w-9 h-9 rounded-xl border-[1.5px] flex items-center justify-center shrink-0 mt-0.5 ${
-                    isCommit
-                      ? 'bg-[var(--color-ok-soft)] border-[var(--color-ok-border)] text-[var(--color-ok)]'
-                      : 'bg-[var(--color-pr-soft)] border-[var(--color-pr-border)] text-[var(--color-pr)]'
-                  }`}
-                >
-                  {isCommit ? (
-                    <GitCommitHorizontal className="w-4 h-4" strokeWidth={2.2} />
-                  ) : (
-                    <GitPullRequest className="w-4 h-4" strokeWidth={2.2} />
-                  )}
-                </div>
+                {n.developerAvatarUrl ? (
+                  <div className="relative shrink-0 mt-0.5">
+                    <img
+                      src={n.developerAvatarUrl}
+                      alt={n.developerUsername}
+                      className="w-9 h-9 rounded-xl border-[1.5px] border-[var(--color-rule)] object-cover bg-[var(--color-paper-3)]"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border flex items-center justify-center ${
+                        isCommit
+                          ? 'bg-[var(--color-ok-soft)] border-[var(--color-ok-border)] text-[var(--color-ok)]'
+                          : 'bg-[var(--color-pr-soft)] border-[var(--color-pr-border)] text-[var(--color-pr)]'
+                      }`}
+                    >
+                      {isCommit ? (
+                        <GitCommitHorizontal className="w-2.5 h-2.5" strokeWidth={2.5} />
+                      ) : (
+                        <GitPullRequest className="w-2.5 h-2.5" strokeWidth={2.5} />
+                      )}
+                    </span>
+                  </div>
+                ) : (
+                  <div
+                    className={`w-9 h-9 rounded-xl border-[1.5px] flex items-center justify-center shrink-0 mt-0.5 ${
+                      isCommit
+                        ? 'bg-[var(--color-ok-soft)] border-[var(--color-ok-border)] text-[var(--color-ok)]'
+                        : 'bg-[var(--color-pr-soft)] border-[var(--color-pr-border)] text-[var(--color-pr)]'
+                    }`}
+                  >
+                    {isCommit ? (
+                      <GitCommitHorizontal className="w-4 h-4" strokeWidth={2.2} />
+                    ) : (
+                      <GitPullRequest className="w-4 h-4" strokeWidth={2.2} />
+                    )}
+                  </div>
+                )}
 
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex items-center justify-between gap-3">

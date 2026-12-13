@@ -238,6 +238,23 @@ describe('GitPulse Backend E2E & Polling Engine', () => {
     const notifRes = await request(app).get('/api/notifications').set('Cookie', authCookie);
     expect(notifRes.body.notifications).toHaveLength(4);
     expect(notifRes.body.unreadCount).toBe(4);
+    expect(notifRes.body.notifications[0].developerAvatarUrl).toBe(
+      'https://avatars.githubusercontent.com/u/2',
+    );
+
+    const lastPushCall = vi.mocked(webpush.sendNotification).mock.calls.at(-1);
+    const livePayload = JSON.parse(String(lastPushCall?.[1] ?? '{}')) as { icon?: string };
+    expect(livePayload.icon).toBe('https://avatars.githubusercontent.com/u/2');
+
+    // Test notification uses default user's connected GitHub avatar
+    const testNotifRes = await request(app).post('/api/notifications/test').set('Cookie', authCookie);
+    expect(testNotifRes.status).toBe(200);
+    expect(testNotifRes.body.notification.developerAvatarUrl).toBe(
+      'https://avatars.githubusercontent.com/u/1',
+    );
+    const testPushCall = vi.mocked(webpush.sendNotification).mock.calls.at(-1);
+    const testPayload = JSON.parse(String(testPushCall?.[1] ?? '{}')) as { icon?: string };
+    expect(testPayload.icon).toBe('https://avatars.githubusercontent.com/u/1');
 
     // Update checkpoint -> old activities must not be re-detected
     vi.spyOn(githubClient, 'listBranches').mockResolvedValueOnce([

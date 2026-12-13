@@ -137,10 +137,11 @@ CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user_id ON public.push_subscri
 CREATE TABLE IF NOT EXISTS public.notifications (
   id text PRIMARY KEY,
   user_id text NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  activity_id text NOT NULL REFERENCES public.activities(id) ON DELETE CASCADE,
-  repository_id text NOT NULL REFERENCES public.repositories(id) ON DELETE CASCADE,
+  activity_id text REFERENCES public.activities(id) ON DELETE CASCADE,
+  repository_id text REFERENCES public.repositories(id) ON DELETE CASCADE,
   repository_name text NOT NULL,
   developer_username text NOT NULL,
+  developer_avatar_url text,
   activity_type text NOT NULL,
   github_url text NOT NULL,
   title text NOT NULL,

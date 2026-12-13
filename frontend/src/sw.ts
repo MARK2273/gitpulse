@@ -20,6 +20,7 @@ self.addEventListener('push', (event) => {
   let data: {
     title?: string;
     body?: string;
+    icon?: string;
     url?: string;
     githubUrl?: string;
   } = {};
@@ -36,7 +37,7 @@ self.addEventListener('push', (event) => {
   const title = data.title ?? 'GitPulse';
   const options: NotificationOptions = {
     body: data.body ?? 'New GitHub activity detected',
-    icon: '/icons/icon-192.png',
+    icon: data.icon || '/icons/icon-192.png',
     badge: '/icons/icon-192.png',
     data: {
       url: data.url ?? '/',
